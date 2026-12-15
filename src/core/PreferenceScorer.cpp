@@ -11,6 +11,18 @@ namespace timetablex
 namespace
 {
 
+std::size_t designationIndex(TeacherDesignation designation)
+{
+    switch (designation)
+    {
+        case TeacherDesignation::Professor: return 0;
+        case TeacherDesignation::AssociateProfessor: return 1;
+        case TeacherDesignation::AssistantProfessor: return 2;
+        case TeacherDesignation::Lecturer: return 3;
+    }
+    throw std::invalid_argument("Invalid teacher designation");
+}
+
 bool containsDay(const std::vector<int> &days, int day)
 {
     for (int candidate : days)
@@ -28,6 +40,28 @@ bool isPreferredUnit(const TeacherPreference &preference, int unit)
 }
 
 } // namespace
+
+const char *designationName(TeacherDesignation designation)
+{
+    switch (designation)
+    {
+        case TeacherDesignation::Professor: return "Professor";
+        case TeacherDesignation::AssociateProfessor: return "Associate Professor";
+        case TeacherDesignation::AssistantProfessor: return "Assistant Professor";
+        case TeacherDesignation::Lecturer: return "Lecturer";
+    }
+    throw std::invalid_argument("Invalid teacher designation");
+}
+
+bool PreferencePenalty::betterThan(const PreferencePenalty &other) const
+{
+    for (std::size_t i = 0; i < byDesignation.size(); ++i)
+    {
+        if (byDesignation[i] != other.byDesignation[i])
+            return byDesignation[i] < other.byDesignation[i];
+    }
+    return false; // Equal rank totals imply equal priority scores.
+}
 
 long long PreferencePenalty::total() const
 {
@@ -47,6 +81,7 @@ void validateTeacherPreferences(const Problem &problem)
 
     for (const TeacherPreference &preference : problem.preferences)
     {
+        (void)designationIndex(preference.designation);
         for (int day : preference.preferredDays)
             if (day < 0 || day >= DAYS_PER_WEEK)
                 throw std::invalid_argument("Invalid preferred teaching day");
@@ -81,16 +116,23 @@ PreferencePenalty scoreTimetable(const Problem &problem,
         const TeacherPreference &preference = problem.preferences[session.teacher];
         const int day = placements[i].slot / UNITS_PER_DAY;
         const int start = placements[i].slot % UNITS_PER_DAY;
+        long long dayCost = 0, timeCost = 0, dayOffCost = 0;
         if (!preference.preferredDays.empty() &&
             !containsDay(preference.preferredDays, day))
-            penalty.nonpreferredDays += weights.nonpreferredDay;
+            dayCost = weights.nonpreferredDay;
         if (containsDay(preference.requestedDaysOff, day))
-            penalty.requestedDaysOff += weights.requestedDayOff;
+            dayOffCost = weights.requestedDayOff;
 
         if (!preference.preferredTimeRanges.empty())
             for (int offset = 0; offset < session.durationUnits; ++offset)
                 if (!isPreferredUnit(preference, start + offset))
-                    penalty.nonpreferredTime += weights.nonpreferredUnit;
+                    timeCost += weights.nonpreferredUnit;
+
+        penalty.nonpreferredDays += dayCost;
+        penalty.nonpreferredTime += timeCost;
+        penalty.requestedDaysOff += dayOffCost;
+        penalty.byDesignation[designationIndex(preference.designation)] +=
+            dayCost + timeCost + dayOffCost;
     }
     return penalty;
 }

@@ -64,11 +64,22 @@ struct PreferredTimeRange
     int endUnit;
 };
 
+// Declaration order is the department's preference hierarchy.
+enum class TeacherDesignation
+{
+    Professor,
+    AssociateProfessor,
+    AssistantProfessor,
+    Lecturer
+};
+
 struct TeacherPreference
 {
     std::vector<int> preferredDays; // Sunday = 0, Thursday = 4. Empty accepts any day.
     std::vector<PreferredTimeRange> preferredTimeRanges; // Empty accepts any time.
     std::vector<int> requestedDaysOff; // Soft requests, separate from hard availability.
+    // Legacy preference records without a rank share the same default priority.
+    TeacherDesignation designation = TeacherDesignation::Lecturer;
 };
 
 struct PenaltyWeights

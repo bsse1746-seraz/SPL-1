@@ -175,6 +175,103 @@ int runPreferenceTests()
     }
     check(rejectedByService, "service rejects invalid preference configuration before searching");
 
+    // Four ranks, with an additional teacher of the same designation.
+    Problem ranks = makeDemoResources();
+    ranks.teacherNames.push_back("Teacher D");
+    ranks.teacherNames.push_back("Teacher E");
+    ranks.available.resize(ranks.teacherNames.size(),
+                           std::vector<bool>(SLOTS_PER_WEEK, true));
+    ranks.preferences.resize(ranks.teacherNames.size());
+    const std::array<TeacherDesignation, 5> designations = {
+        TeacherDesignation::Professor, TeacherDesignation::AssociateProfessor,
+        TeacherDesignation::AssistantProfessor, TeacherDesignation::Lecturer,
+        TeacherDesignation::Professor
+    };
+    for (std::size_t i = 0; i < designations.size(); ++i)
+    {
+        ranks.preferences[i].designation = designations[i];
+        ranks.preferences[i].preferredDays = {1};
+        ranks.preferences[i].preferredTimeRanges = {{0, 1}};
+        ranks.preferences[i].requestedDaysOff = {0};
+        ranks.sessions.push_back({"Course " + std::to_string(i), static_cast<int>(i), 0, 2, false});
+    }
+    const std::vector<Placement> rankPlacements = {
+        {0, 0}, {2, 0}, {4, 0}, {6, 0}, {UNITS_PER_DAY, 0}
+    };
+    const PreferencePenalty ranked = scoreTimetable(ranks, rankPlacements);
+    check(ranked.byDesignation == std::array<long long, DESIGNATION_COUNT>{24, 24, 24, 24},
+          "each of the four designations accumulates its own session penalties");
+    check(ranked.total() == 96 && ranked.nonpreferredDays == 20 &&
+              ranked.nonpreferredTime == 16 && ranked.requestedDaysOff == 60,
+          "designation totals preserve the original day, time and day-off costs");
+    check(wrongDay.byDesignation == std::array<long long, DESIGNATION_COUNT>{0, 0, 0, 5},
+          "legacy preference records share the same default priority");
+    check(scoreTimetable(original, sunday).byDesignation ==
+              std::array<long long, DESIGNATION_COUNT>{},
+          "no preferences produce zero penalties for all designations");
+
+    // Both teachers compete for the same group and room. Swapping slots swaps
+    // whose time preference is missed, while the hard constraints still hold.
+    Problem competition = original;
+    competition.sessions.push_back({"Other", 1, 0, 2, false});
+    competition.preferences.resize(competition.teacherNames.size());
+    for (int teacher = 0; teacher < 2; ++teacher)
+        competition.preferences[teacher].preferredTimeRanges = {{0, 2}};
+    const std::vector<Placement> firstTeacher = {{0, 0}, {2, 0}};
+    const std::vector<Placement> secondTeacher = {{2, 0}, {0, 0}};
+    competition.preferences[0].designation = TeacherDesignation::Professor;
+    competition.preferences[1].designation = TeacherDesignation::Professor;
+    const PreferencePenalty equalA = scoreTimetable(competition, firstTeacher);
+    const PreferencePenalty equalB = scoreTimetable(competition, secondTeacher);
+    check(equalA.byDesignation == equalB.byDesignation && equalA.total() == 4 &&
+              !equalA.betterThan(equalB) && !equalB.betterThan(equalA),
+          "teachers of the same designation have equal priority regardless of order");
+    competition.preferences[1].designation = TeacherDesignation::Lecturer;
+    const PreferencePenalty professorPreferred = scoreTimetable(competition, firstTeacher);
+    const PreferencePenalty lecturerPreferred = scoreTimetable(competition, secondTeacher);
+    check(professorPreferred.total() == lecturerPreferred.total() &&
+              professorPreferred.betterThan(lecturerPreferred) &&
+              !lecturerPreferred.betterThan(professorPreferred),
+          "score comparison favors professor over lecturer for conflicting preferences");
+
+    // A higher rank cannot be outweighed by arbitrarily large lower-rank costs.
+    for (std::size_t rank = 0; rank + 1 < DESIGNATION_COUNT; ++rank)
+    {
+        PreferencePenalty better;
+        PreferencePenalty worse;
+        better.byDesignation[rank + 1] = 1000000;
+        better.nonpreferredDays = 1000000;
+        worse.byDesignation[rank] = 1;
+        worse.nonpreferredDays = 1;
+        check(better.total() > worse.total() && better.betterThan(worse) &&
+                  !worse.betterThan(better),
+              "strict priority holds between adjacent ranks " + std::to_string(rank + 1) +
+                  " and " + std::to_string(rank + 2));
+    }
+    PreferencePenalty lowerRankA;
+    PreferencePenalty lowerRankB;
+    lowerRankA.byDesignation = {5, 5, 5, 0};
+    lowerRankB.byDesignation = {5, 5, 5, 1};
+    check(lowerRankA.betterThan(lowerRankB) && !lowerRankB.betterThan(lowerRankA),
+          "lecturer score decides when all higher designation scores are equal");
+    check(!ranked.betterThan(ranked), "equal hierarchy scores never count as strictly better");
+
+    invalid = preferred;
+    invalid.preferences[0].designation = static_cast<TeacherDesignation>(99);
+    check(rejectsScore(invalid, sunday), "unknown teacher designation is rejected");
+    blocked.preferences[0].designation = TeacherDesignation::Professor;
+    check(!validate(blocked, sunday) && rejectsScore(blocked, sunday),
+          "professor priority cannot override hard teacher unavailability");
+    check(rejectsScore(competition, {{0, 0}, {0, 0}}),
+          "designation priority cannot legitimize a room or group clash");
+
+    const ScheduleResult rankScored = SchedulingService{}.generate(competition);
+    check(rankScored.found && validate(competition, rankScored.placements) &&
+              rankScored.placements[0].slot == 0 &&
+              rankScored.preferencePenalty.byDesignation ==
+                  scoreTimetable(competition, rankScored.placements).byDesignation,
+          "service returns designation scores without changing first-valid search");
+
     return count;
 }
 

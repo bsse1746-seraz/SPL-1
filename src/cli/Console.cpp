@@ -135,7 +135,18 @@ void demo(bool impossible, const string &csvPath = "")
          << " (day " << result.preferencePenalty.nonpreferredDays
          << ", time " << result.preferencePenalty.nonpreferredTime
          << ", day off " << result.preferencePenalty.requestedDaysOff << ").\n";
-    cout << "First valid timetable scored. Preference-aware search is the next step.\n";
+    if (!p.preferences.empty())
+    {
+        cout << "Teacher designations (demo):\n";
+        for (size_t i = 0; i < p.teacherNames.size(); ++i)
+            cout << "  " << p.teacherNames[i] << " | "
+                 << designationName(p.preferences[i].designation) << '\n';
+    }
+    cout << "Designation penalties (highest to lowest priority):\n";
+    for (size_t rank = 0; rank < DESIGNATION_COUNT; ++rank)
+        cout << "  " << designationName(static_cast<TeacherDesignation>(rank))
+             << ": " << result.preferencePenalty.byDesignation[rank] << '\n';
+    cout << "First valid timetable scored. Hierarchy-aware search is not implemented yet.\n";
     cout << "Room capacity and computer-lab suitability are enforced.\n";
     cout << (exportCSV(p, result.placements, "timetable.csv")
                  ? "Saved timetable.csv in the working folder.\n"

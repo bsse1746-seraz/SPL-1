@@ -40,6 +40,10 @@ Problem makeDemoProblem()
     p.sessions = generateRequiredSessions(p);
     p.available[0][0] = false; // Teacher A unavailable Sunday 09:00-09:30.
     p.preferences.resize(p.teacherNames.size());
+    // Illustrative designations, not actual IIT-DU faculty data.
+    p.preferences[0].designation = TeacherDesignation::Professor;
+    p.preferences[1].designation = TeacherDesignation::AssistantProfessor;
+    p.preferences[2].designation = TeacherDesignation::Lecturer;
     p.preferences[0].preferredDays = {1, 3}; // Monday and Wednesday.
     p.preferences[0].preferredTimeRanges = {{0, 4}}; // 09:00-11:00.
     p.preferences[0].requestedDaysOff = {4}; // Thursday.
