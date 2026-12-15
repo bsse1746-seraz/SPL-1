@@ -18,10 +18,10 @@ The modular implementation builds on M1–M3. At the start of the refactor, both
 | Courses and credits | Fixed teacher and batch IDs, integer half-credits, and approved session lengths from built-in data or the course CSV. |
 | Availability | Checks every occupied half-hour. The built-in demo blocks Teacher A on Sunday 09:00–09:30. The CSV demo starts with unrestricted availability. |
 | Conflicts and rooms | Checks overlapping teachers, batches, and rooms. A room must have enough seats. Labs require a computer lab. |
-| Scheduling | Handwritten recursive backtracking returns the first valid timetable or reports exhausted search. |
+| Scheduling | Handwritten recursive backtracking returns a first valid timetable. Optional branch-and-bound search improves the designation hierarchy score. |
 | Validation and output | A separate validator rechecks completed assignments. The CLI shows the full timetable and both batch views and writes `timetable.csv`. |
 | Teacher preferences | Preferred days and recurring time ranges, requested days off, configurable weights, and a penalty breakdown by type and academic designation for the first valid schedule. |
-| Tests | 120 self-checks cover M1–M3 and teacher preference scoring. |
+| Tests | 135 self-checks cover M1–M3, teacher preference scoring and hierarchy-aware optimization. |
 
 The demonstration policy uses 60 minutes per theory credit and 120 minutes per lab credit. The sample inventory has three teachers, two batches, and two rooms. Example data and contact-hour conversions are project fixtures.
 
@@ -71,12 +71,14 @@ CMake creates the `timetablex_core` library and `timetablex` executable. If MinG
 ```powershell
 .\build\timetablex.exe
 .\build\timetablex.exe --demo
+.\build\timetablex.exe --optimize
+.\build\timetablex.exe --optimize 0
 .\build\timetablex.exe --demo-file data/courses.csv
 .\build\timetablex.exe --impossible
 .\build\timetablex.exe --test
 ```
 
-The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `120 tests passed.`
+The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `135 tests passed.`
 
 ### Course CSV
 
@@ -105,9 +107,9 @@ The [refactor notes](docs/REFACTOR_NOTES.md) list the complete tree. The proposa
 
 ## Scope and roadmap
 
-The current search is intended for small demonstration datasets. It chooses the first feasible solution in input order. Classes can cluster early in the week, and repeated sessions can occur on the same day. The input file supplies course data. Availability and resource inventories are still supplied by the demo setup.
+The current search is intended for small demonstration datasets. The baseline mode chooses the first feasible solution in input order; optimization mode also considers alternative placements. Classes can cluster early in the week, and repeated sessions can occur on the same day. The input file supplies course data. Availability and resource inventories are still supplied by the demo setup.
 
-M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. Hierarchy-aware timetable selection, file-based availability and preference input, search heuristics, and performance evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
+M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. File-based availability and preference input, search heuristics, and performance evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
 
 ## Teacher preference scoring
 
@@ -117,7 +119,7 @@ The built-in `--demo` supplies Teacher A with preferred days Monday and Wednesda
 
 The default weighted score is `5 × nonpreferred-day sessions + 2 × nonpreferred half-hours + 15 × sessions on requested days off`. All three weights can be set in `Problem::penaltyWeights`. Zero disables a category. Negative weights and malformed preference records raise an error.
 
-`SchedulingService::generate` returns the independently validated placements together with `ScheduleResult::preferencePenalty`. Its three components, `total()`, and four `byDesignation` scores expose the scoring result for CLI and future GUI callers. The solver currently stops at the first valid timetable. Comparing alternative schedules is a separate implementation step.
+`SchedulingService::generate` returns the independently validated placements together with `ScheduleResult::preferencePenalty`. Its three components, `total()`, and four `byDesignation` scores expose the scoring result for CLI and future GUI callers. The baseline service stops at the first valid timetable; the separate optimization service compares alternatives.
 
 See [preference scoring notes](learnings/06-teacher-preference-scoring.md) for a worked example and the [seven-day plan](docs/SEVEN_DAY_PLAN.md) for the proposed development sequence.
 
@@ -127,6 +129,18 @@ The department's requested priority order is Professor, Associate Professor, Ass
 
 Each session's existing weighted penalty is also accumulated into its teacher's designation total. All teachers within a designation have the same weights. The four totals sum to the original overall penalty.
 
-`PreferencePenalty::betterThan` compares the four totals in priority order, returning true only at the first differing rank with a lower penalty. It never breaks a tie using teacher name or ID. The current solver does **not** call this comparator to select timetables yet; that belongs to M4.3. Hard constraints always take precedence. An unsatisfied preference does not cancel a scheduled class. A later make-up feature will propose free slots for genuinely cancelled or missed classes, subject to room suitability and student confirmation.
+`PreferencePenalty::betterThan` compares the four totals in priority order, returning true only at the first differing rank with a lower penalty. It never breaks a tie using teacher name or ID. The M4.3 optimizer calls this comparator to select timetables. Hard constraints always take precedence. An unsatisfied preference does not cancel a scheduled class. A later make-up feature will propose free slots for genuinely cancelled or missed classes, subject to room suitability and student confirmation.
 
 See [M4.2 learning notes](learnings/07-designation-priority.md).
+
+### Hierarchy-aware optimization (M4.3)
+
+Use `--optimize [attempt-limit]` with the built-in example or call `SchedulingService::optimize(problem, limit)`. The original `--demo`, course CSV mode and first-valid API remain available for comparison. The optional limit defaults to 100,000 additional slot/room checks; it does not limit the initial feasibility search or candidate-score preprocessing. Zero skips improvement attempts if improvement remains possible.
+
+The optimizer first saves the baseline timetable. It precomputes the preference cost of each academic slot, orders candidates using handwritten stable insertion, and uses a suffix sum of the cheapest remaining session scores as a lower bound. Recursive branch-and-bound checks candidates with the existing hard constraints and only retains strictly better complete timetables. The service independently validates and scores the selected result.
+
+The built-in demo improves the overall penalty from 34 to 8 in 39 additional candidate checks, with professor penalty 34 to 8 and all other ranks zero. The 8 is unavoidable because Teacher A's two-hour lab cannot fit the morning time preference. The result reaches the lower bound and is proven optimal for this fixture. Zero hard-constraint violations remain. A different fixture can increase the raw total while improving the designation hierarchy, which is the actual objective.
+
+The report distinguishes proven optimality from a bounded best-found result. If the improvement limit is reached, it returns its best valid incumbent rather than claiming infeasibility or guaranteed optimality. Worst-case search is exponential; large departmental data and initial feasibility search are not yet performance-bounded. Equal-rank ties retain the first feasible incumbent, not a separate seniority or fairness rule.
+
+See [M4.3 learning notes](learnings/08-hierarchy-aware-optimization.md).

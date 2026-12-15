@@ -24,3 +24,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [06 — Teacher preference scoring](06-teacher-preference-scoring.md) explains the M4 Step 1 model, weighted costs, and the difference between feasibility and preference-aware selection.
 
 [07 — Academic designation priority](07-designation-priority.md) covers rank penalties, lexicographic comparison, equal-priority ties, and planned integration with the solver.
+
+[08 — Hierarchy-aware optimization](08-hierarchy-aware-optimization.md) explains the branch-and-bound algorithm, proof of the lower bound, attempt limits, worked examples and viva questions.
