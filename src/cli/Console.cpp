@@ -71,9 +71,13 @@ void showInput(const Problem &p, bool externalData = false)
              << " | " << s.durationUnits * MINUTES_PER_UNIT << " min\n";
     }
     if (externalData)
-        cout << "File demo: teacher availability is unrestricted (preferences not loaded yet).\n";
+        cout << "File demo: teacher availability is unrestricted; no preferences supplied.\n";
     else
+    {
         cout << "Teacher A unavailable Sunday 09:00-09:30.\n";
+        cout << "Teacher A prefers Monday/Wednesday 09:00-11:00 and requests Thursday off.\n";
+        cout << "Soft weights: day 5/session, time 2/half-hour, day off 15/session.\n";
+    }
 }
 
 void show(const Problem &p, const vector<Placement> &a, int batch = -1)
@@ -127,7 +131,11 @@ void demo(bool impossible, const string &csvPath = "")
     show(p, result.placements, 1);
     cout << "\nCandidate attempts: " << result.attempts
          << "; backtracks: " << result.backtracks << '\n';
-    cout << "This is the first valid solution; preferences are not optimized yet.\n";
+    cout << "Soft preference penalty: " << result.preferencePenalty.total()
+         << " (day " << result.preferencePenalty.nonpreferredDays
+         << ", time " << result.preferencePenalty.nonpreferredTime
+         << ", day off " << result.preferencePenalty.requestedDaysOff << ").\n";
+    cout << "First valid timetable scored. Preference-aware search is the next step.\n";
     cout << "Room capacity and computer-lab suitability are enforced.\n";
     cout << (exportCSV(p, result.placements, "timetable.csv")
                  ? "Saved timetable.csv in the working folder.\n"

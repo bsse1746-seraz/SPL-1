@@ -10,6 +10,7 @@ namespace timetablex
 
 ScheduleResult SchedulingService::generate(const Problem &problem) const
 {
+    validateTeacherPreferences(problem);
     Scheduler scheduler(problem);
     if (!scheduler.generate())
         return {false, {}, scheduler.attemptCount(), scheduler.backtrackCount()};
@@ -17,7 +18,8 @@ ScheduleResult SchedulingService::generate(const Problem &problem) const
     if (!validate(problem, scheduler.placements()))
         throw std::runtime_error("Internal validation failed.");
 
-    return {true, scheduler.placements(), scheduler.attemptCount(), scheduler.backtrackCount()};
+    return {true, scheduler.placements(), scheduler.attemptCount(), scheduler.backtrackCount(),
+            scoreTimetable(problem, scheduler.placements())};
 }
 
 } // namespace timetablex

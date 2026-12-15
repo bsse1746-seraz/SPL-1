@@ -12,9 +12,11 @@ $sources = @(
     'src/core/SchedulingRules.cpp'
     'src/core/SessionGenerator.cpp'
     'src/core/Validator.cpp'
+    'src/core/PreferenceScorer.cpp'
     'src/data/DemoData.cpp'
     'src/io/TimetableCsv.cpp'
     'tests/SelfTests.cpp'
+    'tests/PreferenceTests.cpp'
 )
 
 Push-Location $projectRoot

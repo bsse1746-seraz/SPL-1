@@ -56,6 +56,28 @@ struct CreditPolicy
     int labMinutesPerCredit = 120;
 };
 
+// Time units are relative to 09:00. The end is exclusive.
+// For example, {0, 4} represents 09:00-11:00 every teaching day.
+struct PreferredTimeRange
+{
+    int startUnit;
+    int endUnit;
+};
+
+struct TeacherPreference
+{
+    std::vector<int> preferredDays; // Sunday = 0, Thursday = 4. Empty accepts any day.
+    std::vector<PreferredTimeRange> preferredTimeRanges; // Empty accepts any time.
+    std::vector<int> requestedDaysOff; // Soft requests, separate from hard availability.
+};
+
+struct PenaltyWeights
+{
+    int nonpreferredDay = 5; // Per session.
+    int nonpreferredUnit = 2; // Per occupied 30-minute unit.
+    int requestedDayOff = 15; // Per session. Zero disables a penalty.
+};
+
 struct Problem
 {
     std::vector<CourseRequirement> courses;
@@ -66,6 +88,9 @@ struct Problem
     std::vector<StudentGroup> groups;
     // A teacher must be free for EVERY half-hour unit of a session.
     std::vector<std::vector<bool>> available;
+    // Empty keeps earlier problem data valid. Otherwise, one record per teacher.
+    std::vector<TeacherPreference> preferences;
+    PenaltyWeights penaltyWeights;
 };
 
 } // namespace timetablex

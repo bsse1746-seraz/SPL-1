@@ -1,6 +1,7 @@
 #pragma once
 
 #include "timetablex/models/Problem.hpp"
+#include "timetablex/core/PreferenceScorer.hpp"
 
 namespace timetablex
 {
@@ -11,6 +12,7 @@ struct ScheduleResult
     std::vector<Placement> placements;
     long long attempts = 0;
     long long backtracks = 0;
+    PreferencePenalty preferencePenalty{};
 };
 
 class SchedulingService

@@ -1,4 +1,5 @@
 #include "SelfTests.hpp"
+#include "PreferenceTests.hpp"
 
 #include "timetablex/core/Scheduler.hpp"
 #include "timetablex/core/SchedulingRules.hpp"
@@ -410,6 +411,7 @@ void runSelfTests()
                   splitLabSolver.placements()[1].slot / UNITS_PER_DAY,
           "two lab credits can be scheduled as two approved two-hour sessions");
 
+    count += runPreferenceTests();
     cout << count << " tests passed.\n";
 }
 
