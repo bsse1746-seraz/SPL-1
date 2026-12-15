@@ -68,6 +68,16 @@ long long PreferencePenalty::total() const
     return nonpreferredDays + nonpreferredTime + requestedDaysOff;
 }
 
+PreferencePenalty &PreferencePenalty::operator+=(const PreferencePenalty &other)
+{
+    nonpreferredDays += other.nonpreferredDays;
+    nonpreferredTime += other.nonpreferredTime;
+    requestedDaysOff += other.requestedDaysOff;
+    for (std::size_t rank = 0; rank < byDesignation.size(); ++rank)
+        byDesignation[rank] += other.byDesignation[rank];
+    return *this;
+}
+
 void validateTeacherPreferences(const Problem &problem)
 {
     const PenaltyWeights &weights = problem.penaltyWeights;
@@ -95,6 +105,38 @@ void validateTeacherPreferences(const Problem &problem)
     }
 }
 
+PreferencePenalty scoreSessionPreference(const Problem &problem, const Session &session,
+                                         int slot)
+{
+    if (session.teacher < 0 ||
+        session.teacher >= static_cast<int>(problem.teacherNames.size()))
+        throw std::invalid_argument("Session references an unknown teacher");
+    if (slot < 0 || slot >= SLOTS_PER_WEEK ||
+        !fitsAcademicWindow(slot % UNITS_PER_DAY, session.durationUnits, session.isLab))
+        throw std::invalid_argument("Cannot score a session outside its academic window");
+
+    PreferencePenalty penalty;
+    if (problem.preferences.empty())
+        return penalty;
+
+    const PenaltyWeights &weights = problem.penaltyWeights;
+    const TeacherPreference &preference = problem.preferences.at(session.teacher);
+    const int day = slot / UNITS_PER_DAY;
+    const int start = slot % UNITS_PER_DAY;
+    if (!preference.preferredDays.empty() &&
+        !containsDay(preference.preferredDays, day))
+        penalty.nonpreferredDays = weights.nonpreferredDay;
+    if (containsDay(preference.requestedDaysOff, day))
+        penalty.requestedDaysOff = weights.requestedDayOff;
+    if (!preference.preferredTimeRanges.empty())
+        for (int offset = 0; offset < session.durationUnits; ++offset)
+            if (!isPreferredUnit(preference, start + offset))
+                penalty.nonpreferredTime += weights.nonpreferredUnit;
+
+    penalty.byDesignation[designationIndex(preference.designation)] = penalty.total();
+    return penalty;
+}
+
 PreferencePenalty scoreTimetable(const Problem &problem,
                                  const std::vector<Placement> &placements)
 {
@@ -103,37 +145,8 @@ PreferencePenalty scoreTimetable(const Problem &problem,
         throw std::invalid_argument("Cannot score an invalid or incomplete timetable");
 
     PreferencePenalty penalty;
-    const PenaltyWeights &weights = problem.penaltyWeights;
     for (std::size_t i = 0; i < placements.size(); ++i)
-    {
-        const Session &session = problem.sessions[i];
-        if (session.teacher < 0 ||
-            session.teacher >= static_cast<int>(problem.teacherNames.size()))
-            throw std::invalid_argument("Session references an unknown teacher");
-        if (problem.preferences.empty())
-            continue;
-
-        const TeacherPreference &preference = problem.preferences[session.teacher];
-        const int day = placements[i].slot / UNITS_PER_DAY;
-        const int start = placements[i].slot % UNITS_PER_DAY;
-        long long dayCost = 0, timeCost = 0, dayOffCost = 0;
-        if (!preference.preferredDays.empty() &&
-            !containsDay(preference.preferredDays, day))
-            dayCost = weights.nonpreferredDay;
-        if (containsDay(preference.requestedDaysOff, day))
-            dayOffCost = weights.requestedDayOff;
-
-        if (!preference.preferredTimeRanges.empty())
-            for (int offset = 0; offset < session.durationUnits; ++offset)
-                if (!isPreferredUnit(preference, start + offset))
-                    timeCost += weights.nonpreferredUnit;
-
-        penalty.nonpreferredDays += dayCost;
-        penalty.nonpreferredTime += timeCost;
-        penalty.requestedDaysOff += dayOffCost;
-        penalty.byDesignation[designationIndex(preference.designation)] +=
-            dayCost + timeCost + dayOffCost;
-    }
+        penalty += scoreSessionPreference(problem, problem.sessions[i], placements[i].slot);
     return penalty;
 }
 

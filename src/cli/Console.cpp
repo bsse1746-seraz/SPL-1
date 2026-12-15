@@ -12,6 +12,7 @@
 #include <iomanip>
 #include <iostream>
 #include <string>
+#include <stdexcept>
 #include <vector>
 
 namespace timetablex
@@ -106,7 +107,8 @@ void show(const Problem &p, const vector<Placement> &a, int batch = -1)
         }
 }
 
-void demo(bool impossible, const string &csvPath = "")
+void demo(bool impossible, const string &csvPath = "", bool optimize = false,
+          long long improvementLimit = DEFAULT_IMPROVEMENT_ATTEMPTS)
 {
     Problem p = csvPath.empty() ? makeDemoProblem() : loadDemoProblem(csvPath);
     showInput(p, !csvPath.empty());
@@ -116,7 +118,9 @@ void demo(bool impossible, const string &csvPath = "")
         cout << "\nIMPOSSIBLE CASE: Teacher A is unavailable all week.\n";
     }
 
-    const ScheduleResult result = SchedulingService{}.generate(p);
+    const SchedulingService service;
+    const ScheduleResult result = optimize ? service.optimize(p, improvementLimit)
+                                           : service.generate(p);
     if (!result.found)
     {
         cout << "No valid timetable exists for these demo rules (search exhausted).\n";
@@ -146,7 +150,27 @@ void demo(bool impossible, const string &csvPath = "")
     for (size_t rank = 0; rank < DESIGNATION_COUNT; ++rank)
         cout << "  " << designationName(static_cast<TeacherDesignation>(rank))
              << ": " << result.preferencePenalty.byDesignation[rank] << '\n';
-    cout << "First valid timetable scored. Hierarchy-aware search is not implemented yet.\n";
+    if (optimize)
+    {
+        cout << "First valid penalty: " << result.optimization.firstPenalty.total() << '\n';
+        cout << "Rank comparison (first -> selected):\n";
+        for (size_t rank = 0; rank < DESIGNATION_COUNT; ++rank)
+            cout << "  " << designationName(static_cast<TeacherDesignation>(rank))
+                 << ": " << result.optimization.firstPenalty.byDesignation[rank]
+                 << " -> " << result.preferencePenalty.byDesignation[rank] << '\n';
+        cout << "Improvement attempts: " << result.optimization.attempts << " / "
+             << improvementLimit << "; backtracks: " << result.optimization.backtracks << '\n';
+        cout << "Optimization status: "
+             << (result.optimization.status == OptimizationStatus::Optimal
+                     ? "proven optimal hierarchy score."
+                     : "attempt limit reached; best valid timetable retained, optimality unproven.")
+             << '\n';
+        cout << (result.preferencePenalty.betterThan(result.optimization.firstPenalty)
+                     ? "Hierarchy score improved.\n"
+                     : "First valid hierarchy score retained.\n");
+    }
+    else
+        cout << "First valid timetable scored. Use --optimize to search for a better schedule.\n";
     cout << "Room capacity and computer-lab suitability are enforced.\n";
     cout << (exportCSV(p, result.placements, "timetable.csv")
                  ? "Saved timetable.csv in the working folder.\n"
@@ -165,6 +189,18 @@ int runConsole(int argc, char *argv[])
             string arg = argv[1];
             if (arg == "--demo")
                 demo(false);
+            else if (arg == "--optimize" && (argc == 2 || argc == 3))
+            {
+                long long limit = DEFAULT_IMPROVEMENT_ATTEMPTS;
+                if (argc == 3)
+                {
+                    const string token = argv[2];
+                    if (token.empty() || token.find_first_not_of("0123456789") != string::npos)
+                        throw std::invalid_argument("Expected a nonnegative integer attempt limit");
+                    limit = std::stoll(token);
+                }
+                demo(false, "", true, limit);
+            }
             else if (arg == "--impossible")
                 demo(true);
             else if (arg == "--test")
@@ -173,7 +209,7 @@ int runConsole(int argc, char *argv[])
                 demo(false, argv[2]);
             else
             {
-                cerr << "Use --demo, --impossible, --test, or --demo-file <courses.csv>.\n";
+                cerr << "Use --demo, --optimize [attempt-limit], --impossible, --test, or --demo-file <courses.csv>.\n";
                 return 1;
             }
             return 0;
@@ -181,7 +217,7 @@ int runConsole(int argc, char *argv[])
         string input;
         while (true)
         {
-            cout << "\n1. Generate sample timetable\n2. Try impossible case\n3. Run checks\n0. Exit\nChoice: ";
+            cout << "\n1. Generate sample timetable\n2. Try impossible case\n3. Run checks\n4. Optimize sample timetable\n0. Exit\nChoice: ";
             if (!getline(cin, input) || input == "0")
                 break;
             if (input == "1")
@@ -190,8 +226,10 @@ int runConsole(int argc, char *argv[])
                 demo(true);
             else if (input == "3")
                 runSelfTests();
+            else if (input == "4")
+                demo(false, "", true);
             else
-                cout << "Enter 0, 1, 2 or 3.\n";
+                cout << "Enter 0, 1, 2, 3 or 4.\n";
         }
     }
     catch (const exception &e)

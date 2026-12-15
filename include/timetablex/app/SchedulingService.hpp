@@ -1,7 +1,7 @@
 #pragma once
 
 #include "timetablex/models/Problem.hpp"
-#include "timetablex/core/PreferenceScorer.hpp"
+#include "timetablex/core/Scheduler.hpp"
 
 namespace timetablex
 {
@@ -13,6 +13,7 @@ struct ScheduleResult
     long long attempts = 0;
     long long backtracks = 0;
     PreferencePenalty preferencePenalty{};
+    OptimizationReport optimization{};
 };
 
 class SchedulingService
@@ -20,6 +21,8 @@ class SchedulingService
 public:
     // Requires a prepared problem. A successful result has passed independent validation.
     ScheduleResult generate(const Problem &problem) const;
+    ScheduleResult optimize(const Problem &problem,
+                            long long maxImprovementAttempts = DEFAULT_IMPROVEMENT_ATTEMPTS) const;
 };
 
 } // namespace timetablex

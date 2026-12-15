@@ -272,6 +272,125 @@ int runPreferenceTests()
                   scoreTimetable(competition, rankScored.placements).byDesignation,
           "service returns designation scores without changing first-valid search");
 
+    // Two classes have the same batch and only two possible time slots.
+    // The lecturer is first in input order, but the professor has higher priority.
+    Problem conflict = original;
+    conflict.sessions.push_back({"Professor course", 1, 0, 2, false});
+    conflict.preferences.resize(conflict.teacherNames.size());
+    conflict.preferences[0].designation = TeacherDesignation::Lecturer;
+    conflict.preferences[0].preferredDays = {0};
+    conflict.preferences[0].requestedDaysOff = {1};
+    conflict.preferences[1].designation = TeacherDesignation::Professor;
+    conflict.preferences[1].preferredDays = {0};
+    for (int teacher = 0; teacher < 2; ++teacher)
+    {
+        conflict.available[teacher].assign(SLOTS_PER_WEEK, false);
+        conflict.available[teacher][0] = true;
+        conflict.available[teacher][1] = true;
+        conflict.available[teacher][UNITS_PER_DAY] = true;
+        conflict.available[teacher][UNITS_PER_DAY + 1] = true;
+    }
+    const SchedulingService service;
+    const ScheduleResult baseline = service.generate(conflict);
+    const ScheduleResult optimized = service.optimize(conflict);
+    check(baseline.found && baseline.preferencePenalty.byDesignation[0] == 5 &&
+              baseline.preferencePenalty.total() == 5,
+          "baseline fixture gives the lecturer the preferred slot first");
+    check(optimized.found && validate(conflict, optimized.placements) &&
+              optimized.placements[1].slot == 0 &&
+              optimized.placements[0].slot == UNITS_PER_DAY &&
+              optimized.preferencePenalty.betterThan(baseline.preferencePenalty),
+          "optimization gives the professor priority despite later input order");
+    check(optimized.preferencePenalty.total() == 20 &&
+              optimized.preferencePenalty.total() > baseline.preferencePenalty.total() &&
+              optimized.preferencePenalty.byDesignation[3] == 20,
+          "lexicographic optimization may increase aggregate penalty");
+    check(optimized.optimization.status == OptimizationStatus::Optimal &&
+              optimized.optimization.firstPenalty.byDesignation == baseline.preferencePenalty.byDesignation,
+          "optimization proves the nonzero optimum and records the first score");
+
+    // Independent tiny exhaustive oracle: test all time/room combinations.
+    PreferencePenalty oracle = baseline.preferencePenalty;
+    int legalCombinations = 0;
+    for (int slotA : {0, UNITS_PER_DAY})
+        for (int slotB : {0, UNITS_PER_DAY})
+            for (int roomA = 0; roomA < static_cast<int>(conflict.rooms.size()); ++roomA)
+                for (int roomB = 0; roomB < static_cast<int>(conflict.rooms.size()); ++roomB)
+                {
+                    const std::vector<Placement> candidate = {{slotA, roomA}, {slotB, roomB}};
+                    if (!validate(conflict, candidate))
+                        continue;
+                    ++legalCombinations;
+                    const PreferencePenalty cost = scoreTimetable(conflict, candidate);
+                    if (cost.betterThan(oracle))
+                        oracle = cost;
+                }
+    check(legalCombinations > 0 && optimized.preferencePenalty.byDesignation == oracle.byDesignation,
+          "branch and bound matches an independent exhaustive tiny fixture");
+
+    const ScheduleResult limited = service.optimize(conflict, 0);
+    check(limited.found && limited.optimization.status == OptimizationStatus::AttemptLimit &&
+              limited.optimization.attempts == 0 && validate(conflict, limited.placements) &&
+              limited.preferencePenalty.byDesignation == baseline.preferencePenalty.byDesignation,
+          "zero improvement budget preserves the first valid timetable");
+    const ScheduleResult oneAttempt = service.optimize(conflict, 1);
+    check(oneAttempt.found && oneAttempt.optimization.status == OptimizationStatus::AttemptLimit &&
+              oneAttempt.optimization.attempts == 1 && validate(conflict, oneAttempt.placements) &&
+              !baseline.preferencePenalty.betterThan(oneAttempt.preferencePenalty),
+          "attempt limit is enforced without returning an incomplete or worse timetable");
+
+    const ScheduleResult noPreferences = service.optimize(original, 0);
+    check(noPreferences.found && noPreferences.optimization.status == OptimizationStatus::Optimal &&
+              noPreferences.optimization.attempts == 0 &&
+              noPreferences.preferencePenalty.total() == 0,
+          "zero penalty is proven optimal without additional search");
+    Problem sameRank = conflict;
+    sameRank.preferences[0].designation = TeacherDesignation::Professor;
+    sameRank.preferences[0].requestedDaysOff.clear();
+    const ScheduleResult sameRankFirst = service.generate(sameRank);
+    const ScheduleResult sameRankBest = service.optimize(sameRank);
+    check(sameRankBest.found && sameRankBest.optimization.status == OptimizationStatus::Optimal &&
+              sameRankBest.preferencePenalty.byDesignation == sameRankFirst.preferencePenalty.byDesignation &&
+              sameRankBest.placements[0].slot == sameRankFirst.placements[0].slot,
+          "equal rank and equal score preserve the first feasible tie");
+
+    Problem forced = preferred;
+    forced.available[0][0] = false;
+    forced.available[0][1] = false;
+    forced.preferences[0].designation = TeacherDesignation::Professor;
+    const ScheduleResult forcedResult = service.optimize(forced);
+    check(forcedResult.found && validate(forced, forcedResult.placements) &&
+              forcedResult.placements[0].slot != 0 && forcedResult.preferencePenalty.total() > 0,
+          "optimizer never overrides hard unavailability for a professor");
+
+    Problem impossible = original;
+    impossible.available[0].assign(SLOTS_PER_WEEK, false);
+    const ScheduleResult impossibleResult = service.optimize(impossible);
+    check(!impossibleResult.found && impossibleResult.placements.empty() &&
+              impossibleResult.optimization.status == OptimizationStatus::Infeasible,
+          "optimizer reports infeasibility only after feasibility search exhausts");
+    bool invalidLimitRejected = false;
+    try { (void)service.optimize(original, -1); }
+    catch (const std::invalid_argument &) { invalidLimitRejected = true; }
+    check(invalidLimitRejected, "negative optimization budget is rejected");
+    bool invalidOptimizationPreferenceRejected = false;
+    try { (void)service.optimize(invalid); }
+    catch (const std::invalid_argument &) { invalidOptimizationPreferenceRejected = true; }
+    check(invalidOptimizationPreferenceRejected,
+          "optimizer validates preference configuration before searching");
+
+    const Problem demo = makeDemoProblem();
+    const ScheduleResult demoFirst = service.generate(demo);
+    const ScheduleResult demoBest = service.optimize(demo);
+    check(demoBest.found && validate(demo, demoBest.placements) &&
+              demoBest.preferencePenalty.betterThan(demoFirst.preferencePenalty),
+          "optimized nine-session demonstration improves the first valid timetable");
+    check(demoBest.optimization.attempts <= DEFAULT_IMPROVEMENT_ATTEMPTS &&
+              demoBest.attempts == demoFirst.attempts &&
+              demoBest.preferencePenalty.byDesignation ==
+                  scoreTimetable(demo, demoBest.placements).byDesignation,
+          "optimization statistics distinguish baseline from improvement checks");
+
     return count;
 }
 

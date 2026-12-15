@@ -23,6 +23,7 @@ struct PreferencePenalty
     std::array<long long, DESIGNATION_COUNT> byDesignation{};
 
     long long total() const;
+    PreferencePenalty &operator+=(const PreferencePenalty &other);
 
     // True only when this score is strictly better under the designation hierarchy.
     bool betterThan(const PreferencePenalty &other) const;
@@ -30,6 +31,11 @@ struct PreferencePenalty
 
 // Throws invalid_argument for malformed preferences or negative weights.
 void validateTeacherPreferences(const Problem &problem);
+
+// Score one session at a time slot, independently of room or other sessions.
+// Requires previously validated preference data and a slot fitting the session window.
+PreferencePenalty scoreSessionPreference(const Problem &problem, const Session &session,
+                                         int slot);
 
 // Requires a complete timetable that passes the independent hard validator.
 PreferencePenalty scoreTimetable(const Problem &problem,
