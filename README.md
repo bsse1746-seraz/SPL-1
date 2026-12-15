@@ -20,8 +20,8 @@ The modular implementation builds on M1–M3. At the start of the refactor, both
 | Conflicts and rooms | Checks overlapping teachers, batches, and rooms. A room must have enough seats. Labs require a computer lab. |
 | Scheduling | Handwritten recursive backtracking returns the first valid timetable or reports exhausted search. |
 | Validation and output | A separate validator rechecks completed assignments. The CLI shows the full timetable and both batch views and writes `timetable.csv`. |
-| Teacher preferences | Preferred days and recurring time ranges, requested days off, configurable weights, and a penalty breakdown for the first valid schedule. |
-| Tests | 105 self-checks cover M1–M3 and teacher preference scoring. |
+| Teacher preferences | Preferred days and recurring time ranges, requested days off, configurable weights, and a penalty breakdown by type and academic designation for the first valid schedule. |
+| Tests | 120 self-checks cover M1–M3 and teacher preference scoring. |
 
 The demonstration policy uses 60 minutes per theory credit and 120 minutes per lab credit. The sample inventory has three teachers, two batches, and two rooms. Example data and contact-hour conversions are project fixtures.
 
@@ -76,7 +76,7 @@ CMake creates the `timetablex_core` library and `timetablex` executable. If MinG
 .\build\timetablex.exe --test
 ```
 
-The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `105 tests passed.`
+The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `120 tests passed.`
 
 ### Course CSV
 
@@ -107,16 +107,26 @@ The [refactor notes](docs/REFACTOR_NOTES.md) list the complete tree. The proposa
 
 The current search is intended for small demonstration datasets. It chooses the first feasible solution in input order. Classes can cluster early in the week, and repeated sessions can occur on the same day. The input file supplies course data. Availability and resource inventories are still supplied by the demo setup.
 
-M4 Step 1 models teacher preferences and scores the first valid timetable. File-based availability and preference input, preference-aware timetable selection, search heuristics, and performance evaluation are the next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
+M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. Hierarchy-aware timetable selection, file-based availability and preference input, search heuristics, and performance evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
 
 ## Teacher preference scoring
 
-The built-in `--demo` supplies Teacher A with preferred days Monday and Wednesday, a recurring 09:00–11:00 time range, and a request for Thursday off. The CSV course demo supplies no preferences and scores zero. Preference input from a file is planned for the next step.
+The built-in `--demo` supplies Teacher A with preferred days Monday and Wednesday, a recurring 09:00–11:00 time range, and a request for Thursday off. The CSV course demo supplies no preferences and scores zero. Preference input from a file is planned for a later step.
 
 `Problem::preferences` is either empty or contains one record per teacher. Empty day and time lists mean unrestricted preferences. A time range uses half-hour units relative to 09:00 and excludes its end. A session may cross adjacent preferred ranges. Overlapping ranges count each occupied unit once. A requested day off is charged per session.
 
 The default weighted score is `5 × nonpreferred-day sessions + 2 × nonpreferred half-hours + 15 × sessions on requested days off`. All three weights can be set in `Problem::penaltyWeights`. Zero disables a category. Negative weights and malformed preference records raise an error.
 
-`SchedulingService::generate` returns the independently validated placements together with `ScheduleResult::preferencePenalty`. Its three components and `total()` expose the scoring result for CLI and future GUI callers. The solver currently stops at the first valid timetable. Comparing alternative schedules is a separate implementation step.
+`SchedulingService::generate` returns the independently validated placements together with `ScheduleResult::preferencePenalty`. Its three components, `total()`, and four `byDesignation` scores expose the scoring result for CLI and future GUI callers. The solver currently stops at the first valid timetable. Comparing alternative schedules is a separate implementation step.
 
 See [preference scoring notes](learnings/06-teacher-preference-scoring.md) for a worked example and the [seven-day plan](docs/SEVEN_DAY_PLAN.md) for the proposed development sequence.
+
+### Academic designation priority (M4.2)
+
+The department's requested priority order is Professor, Associate Professor, Assistant Professor, then Lecturer. `TeacherPreference::designation` represents this rank; older preference records default to Lecturer so they retain equal priority. Demonstration names and designations are illustrative, not actual faculty data.
+
+Each session's existing weighted penalty is also accumulated into its teacher's designation total. All teachers within a designation have the same weights. The four totals sum to the original overall penalty.
+
+`PreferencePenalty::betterThan` compares the four totals in priority order, returning true only at the first differing rank with a lower penalty. It never breaks a tie using teacher name or ID. The current solver does **not** call this comparator to select timetables yet; that belongs to M4.3. Hard constraints always take precedence. An unsatisfied preference does not cancel a scheduled class. A later make-up feature will propose free slots for genuinely cancelled or missed classes, subject to room suitability and student confirmation.
+
+See [M4.2 learning notes](learnings/07-designation-priority.md).

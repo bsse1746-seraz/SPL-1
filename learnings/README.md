@@ -22,3 +22,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 ## Teacher preferences
 
 [06 — Teacher preference scoring](06-teacher-preference-scoring.md) explains the M4 Step 1 model, weighted costs, and the difference between feasibility and preference-aware selection.
+
+[07 — Academic designation priority](07-designation-priority.md) covers rank penalties, lexicographic comparison, equal-priority ties, and planned integration with the solver.

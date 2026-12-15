@@ -4,8 +4,13 @@
 | --- | --- | --- |
 | M1–M3, implemented | Calendar and clashes, credit-based sessions and CSV, capacity and lab suitability. | Existing 74 checks and the nine-session sample demo. |
 | Modular refactor, implemented | Separate core, application service, CSV, CLI, and tests. | Baseline output parity and reproducible builds. |
-| M4, planned | Accept teacher availability and preferences. Separate mandatory blocked times from preferred days and times. Define weighted penalties. | Fixtures that distinguish hard failures from softer scheduling costs. |
-| M5, planned | Evaluate MRV, forward checking, and preference optimization as separate algorithm changes. | Compare validity, attempts, run time, and preference cost against the current first-feasible solver. |
-| GUI and larger datasets, planned | Add validated input forms, a weekly grid, and batch or room views. Call the service and reuse export. | Demonstrate a GUI-generated schedule with the same validation as the CLI. |
+| M4.1, implemented | Weighted preferences for days, time ranges and days off. | 105 checks at the M4.1 checkpoint. |
+| M4.2 | Academic designation model, rank totals and lexicographic score comparison. | 120 checks in the development GCC build; Windows verification before commit. |
+| M4.3, planned | Hierarchy-aware timetable selection with search limits. | Compare rank-wise penalties against the first feasible timetable. |
+| M5, planned | Advanced validation, infeasible inputs and regression cases. | Independent validator and negative tests. |
+| M6, planned | Teacher, group and room inputs, including hard availability and soft preferences. | Load department datasets without editing resource arrays. |
+| M7, planned | Evaluate MRV and forward checking as separate algorithm changes. | Compare validity, attempts, elapsed time and rank costs. |
+| M8, planned | Make-up class management for actual cancellations. | Suggest clash-free alternatives and require explicit confirmation. |
+| M9–M10, planned | Add validated input forms, a weekly grid, and batch or room views. Call the service and reuse export. | Demonstrate a GUI-generated schedule with the same validation as the CLI. |
 
 Keep teacher–course assignments fixed. Add any new hard constraint to both candidate checking and final validation, with a case that deliberately violates it.
