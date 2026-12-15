@@ -26,3 +26,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [07 — Academic designation priority](07-designation-priority.md) covers rank penalties, lexicographic comparison, equal-priority ties, and planned integration with the solver.
 
 [08 — Hierarchy-aware optimization](08-hierarchy-aware-optimization.md) explains the branch-and-bound algorithm, proof of the lower bound, attempt limits, worked examples and viva questions.
+
+[09 — Advanced validation and testing](09-advanced-validation.md) explains malformed vs infeasible inputs, course-session integrity, safe export and regression testing.

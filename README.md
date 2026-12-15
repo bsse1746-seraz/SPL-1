@@ -19,9 +19,9 @@ The modular implementation builds on M1–M3. At the start of the refactor, both
 | Availability | Checks every occupied half-hour. The built-in demo blocks Teacher A on Sunday 09:00–09:30. The CSV demo starts with unrestricted availability. |
 | Conflicts and rooms | Checks overlapping teachers, batches, and rooms. A room must have enough seats. Labs require a computer lab. |
 | Scheduling | Handwritten recursive backtracking returns a first valid timetable. Optional branch-and-bound search improves the designation hierarchy score. |
-| Validation and output | A separate validator rechecks completed assignments. The CLI shows the full timetable and both batch views and writes `timetable.csv`. |
+| Validation and output | A separate validator checks problem integrity and completed assignments, including exact required session matching. The CLI shows the full timetable and both batch views and writes `timetable.csv`. |
 | Teacher preferences | Preferred days and recurring time ranges, requested days off, configurable weights, and a penalty breakdown by type and academic designation for the first valid schedule. |
-| Tests | 135 self-checks cover M1–M3, teacher preference scoring and hierarchy-aware optimization. |
+| Tests | 183 self-checks cover M1–M5, including malformed problems, credit integrity, preference optimization and safe export. |
 
 The demonstration policy uses 60 minutes per theory credit and 120 minutes per lab credit. The sample inventory has three teachers, two batches, and two rooms. Example data and contact-hour conversions are project fixtures.
 
@@ -78,7 +78,7 @@ CMake creates the `timetablex_core` library and `timetablex` executable. If MinG
 .\build\timetablex.exe --test
 ```
 
-The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `135 tests passed.`
+The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `183 tests passed.`
 
 ### Course CSV
 
@@ -109,7 +109,7 @@ The [refactor notes](docs/REFACTOR_NOTES.md) list the complete tree. The proposa
 
 The current search is intended for small demonstration datasets. The baseline mode chooses the first feasible solution in input order; optimization mode also considers alternative placements. Classes can cluster early in the week, and repeated sessions can occur on the same day. The input file supplies course data. Availability and resource inventories are still supplied by the demo setup.
 
-M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. File-based availability and preference input, search heuristics, and performance evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
+M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. File-based availability and preference input, search heuristics, and performance evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
 
 ## Teacher preference scoring
 
@@ -144,3 +144,13 @@ The built-in demo improves the overall penalty from 34 to 8 in 39 additional can
 The report distinguishes proven optimality from a bounded best-found result. If the improvement limit is reached, it returns its best valid incumbent rather than claiming infeasibility or guaranteed optimality. Worst-case search is exponential; large departmental data and initial feasibility search are not yet performance-bounded. Equal-rank ties retain the first feasible incumbent, not a separate seniority or fairness rule.
 
 See [M4.3 learning notes](learnings/08-hierarchy-aware-optimization.md).
+
+### Advanced validation (M5)
+
+`validateProblem` checks prepared input before the application service searches: nonempty sessions and inventories, one 80-unit availability row per teacher, valid names, positive group sizes and room capacities, valid room types, valid session references and academic durations. When course requirements are present, it regenerates the expected sessions and matches them one-to-one against the supplied sessions (including teacher, group, duration and theory/lab type), independent of their order. This prevents a missing, duplicate or modified session from silently changing the agreed course-credit requirements. Direct session-only callers are still supported.
+
+Malformed input raises `std::invalid_argument` at the scheduling service boundary; a well-formed but impossible problem returns `found=false` after feasibility search. The legacy boolean scheduler and final hard validator return false for malformed hard input. Soft preferences remain separate; contradictory soft choices can increase the score without invalidating a timetable.
+
+CSV export verifies the complete timetable before opening the output file, preserving existing exports if validation fails. Valid exports still replace the destination, and this is not an atomic-write guarantee for disk failures. The course parser rejects numeric overflow and stream errors.
+
+See [M5 learning notes](learnings/09-advanced-validation.md). The current model uses numeric resource IDs; unique external identifiers and full departmental resource import are planned for M6.
