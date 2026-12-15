@@ -18,3 +18,7 @@ For each feature: define expected behavior, implement in C++17, compile, run aut
 ## Project scope reminder
 
 The department fixes teacher-course assignments. Theory runs within 09:00–13:00; 13:00–14:00 is a mandatory break; the current lab rule requires 14:00–17:00 sessions. The credit policy currently uses *illustrative, configurable values*, not a verified IIT-DU regulation.
+
+## Teacher preferences
+
+[06 — Teacher preference scoring](06-teacher-preference-scoring.md) explains the M4 Step 1 model, weighted costs, and the difference between feasibility and preference-aware selection.
