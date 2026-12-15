@@ -22,6 +22,7 @@ add_executable(timetablex
     src/cli/Console.cpp
     tests/SelfTests.cpp
     tests/PreferenceTests.cpp
+    tests/ValidationTests.cpp
 )
 target_include_directories(timetablex PRIVATE tests)
 target_link_libraries(timetablex PRIVATE timetablex_core)

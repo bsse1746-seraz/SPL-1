@@ -1,6 +1,7 @@
 #include "timetablex/io/TimetableCsv.hpp"
 
 #include "timetablex/core/SchedulingRules.hpp"
+#include "timetablex/core/Validator.hpp"
 
 #include <cctype>
 #include <cstddef>
@@ -143,6 +144,8 @@ vector<CourseRequirement> loadCoursesCSV(istream &input)
             throw invalid_argument("CSV line " + to_string(lineNumber) + ": " + e.what());
         }
     }
+    if (input.bad() || (input.fail() && !input.eof()))
+        throw invalid_argument("Course CSV read failed");
     if (courses.empty())
         throw invalid_argument("Course CSV contains no course rows");
     return courses;
@@ -150,6 +153,9 @@ vector<CourseRequirement> loadCoursesCSV(istream &input)
 
 bool exportCSV(const Problem &p, const vector<Placement> &a, const string &path)
 {
+    // Reject invalid assignments before opening/truncating the destination.
+    if (!validate(p, a))
+        return false;
     ofstream f(path);
     if (!f)
         return false;

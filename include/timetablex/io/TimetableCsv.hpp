@@ -9,7 +9,7 @@ namespace timetablex
 
 std::vector<CourseRequirement> loadCoursesCSV(std::istream &input);
 
-// Exports placements from a successfully validated schedule.
+// Rejects invalid schedules before opening the output; false on validation or I/O failure.
 bool exportCSV(const Problem &problem, const std::vector<Placement> &placements,
                const std::string &path);
 

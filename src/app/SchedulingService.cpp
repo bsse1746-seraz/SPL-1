@@ -10,6 +10,7 @@ namespace timetablex
 
 ScheduleResult SchedulingService::generate(const Problem &problem) const
 {
+    validateProblem(problem);
     validateTeacherPreferences(problem);
     Scheduler scheduler(problem);
     if (!scheduler.generate())

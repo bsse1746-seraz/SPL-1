@@ -1,6 +1,7 @@
 #include "timetablex/core/Scheduler.hpp"
 
 #include "timetablex/core/SchedulingRules.hpp"
+#include "timetablex/core/Validator.hpp"
 
 #include <stdexcept>
 
@@ -82,6 +83,14 @@ bool Scheduler::generate()
 {
     placements_.assign(problem_.sessions.size(), Placement{});
     attempts_ = backtracks_ = 0;
+    try
+    {
+        validateProblem(problem_);
+    }
+    catch (const std::invalid_argument &)
+    {
+        return false; // Legacy boolean API: malformed input cannot yield a timetable.
+    }
     return search(0);
 }
 
@@ -155,6 +164,7 @@ OptimizationReport Scheduler::generateOptimized(long long maxImprovementAttempts
 {
     if (maxImprovementAttempts < 0)
         throw std::invalid_argument("Improvement attempt limit must be nonnegative");
+    validateProblem(problem_);
     validateTeacherPreferences(problem_);
     if (!generate())
     {

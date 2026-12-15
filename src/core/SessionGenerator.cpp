@@ -34,6 +34,8 @@ void appendComponentSessions(vector<Session> &sessions,
             !fitsAcademicWindow(isLab ? LAB_START_UNIT : THEORY_START_UNIT,
                                 minutes / MINUTES_PER_UNIT, isLab))
             throw invalid_argument("Invalid theory/lab session duration for " + c.course);
+        if (minutes > expectedMinutes - total)
+            throw invalid_argument("Session pattern exceeds credits for " + c.course);
         total += minutes;
     }
     if (total != expectedMinutes)

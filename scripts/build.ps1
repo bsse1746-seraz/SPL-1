@@ -17,6 +17,7 @@ $sources = @(
     'src/io/TimetableCsv.cpp'
     'tests/SelfTests.cpp'
     'tests/PreferenceTests.cpp'
+    'tests/ValidationTests.cpp'
 )
 
 Push-Location $projectRoot

@@ -1,5 +1,6 @@
 #include "SelfTests.hpp"
 #include "PreferenceTests.hpp"
+#include "ValidationTests.hpp"
 
 #include "timetablex/core/Scheduler.hpp"
 #include "timetablex/core/SchedulingRules.hpp"
@@ -412,6 +413,7 @@ void runSelfTests()
           "two lab credits can be scheduled as two approved two-hour sessions");
 
     count += runPreferenceTests();
+    count += runValidationTests();
     cout << count << " tests passed.\n";
 }
 
