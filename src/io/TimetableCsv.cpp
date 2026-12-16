@@ -2,11 +2,10 @@
 
 #include "timetablex/core/SchedulingRules.hpp"
 #include "timetablex/core/Validator.hpp"
+#include "CsvFields.hpp"
 
-#include <cctype>
 #include <cstddef>
 #include <fstream>
-#include <sstream>
 #include <stdexcept>
 
 namespace timetablex
@@ -14,16 +13,16 @@ namespace timetablex
 
 using std::getline;
 using std::invalid_argument;
-using std::istringstream;
-using std::isspace;
 using std::istream;
 using std::ofstream;
-using std::out_of_range;
 using std::size_t;
-using std::stoi;
 using std::string;
 using std::to_string;
 using std::vector;
+using csv_detail::trim;
+using csv_detail::splitFields;
+using csv_detail::parseNonnegativeInt;
+using csv_detail::parseMinutesPattern;
 
 namespace
 {
@@ -33,61 +32,6 @@ namespace
 //          theory_pattern_minutes,lab_pattern_minutes
 // Durations within a pattern are separated by semicolons, e.g. 60;60;60.
 // This parser does not silently guess missing or invalid values.
-string trim(const string &value)
-{
-    size_t first = 0;
-    while (first < value.size() && isspace(static_cast<unsigned char>(value[first])))
-        ++first;
-    size_t last = value.size();
-    while (last > first && isspace(static_cast<unsigned char>(value[last - 1])))
-        --last;
-    return value.substr(first, last - first);
-}
-
-vector<string> splitFields(const string &line, char separator)
-{
-    vector<string> fields;
-    string field;
-    istringstream in(line);
-    while (getline(in, field, separator))
-        fields.push_back(trim(field));
-    // Preserve an empty final CSV field, e.g. a theory-only course ending with ','.
-    if (!line.empty() && line.back() == separator)
-        fields.push_back("");
-    return fields;
-}
-
-int parseNonnegativeInt(const string &text, const string &column)
-{
-    if (text.empty())
-        throw invalid_argument("Missing integer in " + column);
-    for (char c : text)
-        if (c < '0' || c > '9')
-            throw invalid_argument("Invalid nonnegative integer in " + column + ": " + text);
-    try
-    {
-        size_t used = 0;
-        int n = stoi(text, &used);
-        if (used != text.size())
-            throw invalid_argument("Invalid integer in " + column);
-        return n;
-    }
-    catch (const out_of_range &)
-    {
-        throw invalid_argument("Integer out of range in " + column);
-    }
-}
-
-vector<int> parseMinutesPattern(const string &value, const string &column)
-{
-    if (value.empty())
-        return {};
-    vector<int> minutes;
-    for (const string &part : splitFields(value, ';'))
-        minutes.push_back(parseNonnegativeInt(part, column));
-    return minutes;
-}
-
 string csvCell(const string &value)
 {
     string out = "\"";
@@ -111,7 +55,7 @@ vector<CourseRequirement> loadCoursesCSV(istream &input)
     if (!getline(input, line))
         throw invalid_argument("Course CSV is empty");
     // Accept files with Windows CRLF line endings and standard whitespace.
-    if (trim(line) != expectedHeader)
+    if (csv_detail::cleanHeader(line) != expectedHeader)
         throw invalid_argument("Incorrect course CSV header");
 
     vector<CourseRequirement> courses;

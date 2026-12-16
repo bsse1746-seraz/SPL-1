@@ -58,3 +58,6 @@ dkms.conf
 
 # CMake and PowerShell build outputs
 /build/
+
+# Department-mode generated export
+/department_timetable.csv

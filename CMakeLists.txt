@@ -14,6 +14,7 @@ add_library(timetablex_core STATIC
     src/core/PreferenceScorer.cpp
     src/data/DemoData.cpp
     src/io/TimetableCsv.cpp
+    src/io/DepartmentCsv.cpp
 )
 target_include_directories(timetablex_core PUBLIC include)
 
@@ -23,6 +24,7 @@ add_executable(timetablex
     tests/SelfTests.cpp
     tests/PreferenceTests.cpp
     tests/ValidationTests.cpp
+    tests/DepartmentTests.cpp
 )
 target_include_directories(timetablex PRIVATE tests)
 target_link_libraries(timetablex PRIVATE timetablex_core)

@@ -1,0 +1,4 @@
+room_id,name,type,capacity
+R101,Lab-101,computer_lab,40
+R102,Classroom-102,classroom,35
+R103,Classroom-103,classroom,30

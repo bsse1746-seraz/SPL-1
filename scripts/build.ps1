@@ -15,9 +15,11 @@ $sources = @(
     'src/core/PreferenceScorer.cpp'
     'src/data/DemoData.cpp'
     'src/io/TimetableCsv.cpp'
+    'src/io/DepartmentCsv.cpp'
     'tests/SelfTests.cpp'
     'tests/PreferenceTests.cpp'
     'tests/ValidationTests.cpp'
+    'tests/DepartmentTests.cpp'
 )
 
 Push-Location $projectRoot
