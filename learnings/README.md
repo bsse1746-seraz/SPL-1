@@ -28,3 +28,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [08 — Hierarchy-aware optimization](08-hierarchy-aware-optimization.md) explains the branch-and-bound algorithm, proof of the lower bound, attempt limits, worked examples and viva questions.
 
 [09 — Advanced validation and testing](09-advanced-validation.md) explains malformed vs infeasible inputs, course-session integrity, safe export and regression testing.
+
+[10 — Department data management](10-department-data-management.md) explains the four CSV formats, ID mapping, loading pipeline, timetable views, tests and viva questions.

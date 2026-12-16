@@ -21,7 +21,8 @@ The modular implementation builds on M1–M3. At the start of the refactor, both
 | Scheduling | Handwritten recursive backtracking returns a first valid timetable. Optional branch-and-bound search improves the designation hierarchy score. |
 | Validation and output | A separate validator checks problem integrity and completed assignments, including exact required session matching. The CLI shows the full timetable and both batch views and writes `timetable.csv`. |
 | Teacher preferences | Preferred days and recurring time ranges, requested days off, configurable weights, and a penalty breakdown by type and academic designation for the first valid schedule. |
-| Tests | 183 self-checks cover M1–M5, including malformed problems, credit integrity, preference optimization and safe export. |
+| Department inputs | Four CSV tables with named IDs, teacher preferences and blocked times; full, batch, teacher and room views. |
+| Tests | 228 self-checks cover M1–M6, including departmental input, credit integrity, preference optimization and safe export. |
 
 The demonstration policy uses 60 minutes per theory credit and 120 minutes per lab credit. The sample inventory has three teachers, two batches, and two rooms. Example data and contact-hour conversions are project fixtures.
 
@@ -78,7 +79,7 @@ CMake creates the `timetablex_core` library and `timetablex` executable. If MinG
 .\build\timetablex.exe --test
 ```
 
-The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `183 tests passed.`
+The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `228 tests passed.`
 
 ### Course CSV
 
@@ -99,7 +100,7 @@ Teacher IDs are 0–2 for Teachers A–C. Batch IDs 0 and 1 are BSSE-17 and BSSE
 | `include/timetablex/` | Public headers for models, scheduling, the application service, demo data, and CSV I/O. |
 | `src/` | Entry point and module implementations. |
 | `tests/` | Self-checks available through `--test` and CTest. |
-| `data/` | Sample course requirements. |
+| `data/` | Legacy course-only example and synthetic department dataset. |
 | `scripts/`, `.github/workflows/` | Windows build and menu launcher, plus CI configuration. |
 | `docs/`, `learnings/` | Architecture, demo, verification, and milestone notes. |
 
@@ -107,13 +108,13 @@ The [refactor notes](docs/REFACTOR_NOTES.md) list the complete tree. The proposa
 
 ## Scope and roadmap
 
-The current search is intended for small demonstration datasets. The baseline mode chooses the first feasible solution in input order; optimization mode also considers alternative placements. Classes can cluster early in the week, and repeated sessions can occur on the same day. The input file supplies course data. Availability and resource inventories are still supplied by the demo setup.
+The current search is intended for small demonstration datasets. The baseline mode chooses the first feasible solution in input order; optimization mode also considers alternative placements. Classes can cluster early in the week, and repeated sessions can occur on the same day. The legacy course-only mode uses demo resources. Department mode loads its own resource inventories, availability and preferences.
 
-M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. File-based availability and preference input, search heuristics, and performance evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
+M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. Search heuristics and performance evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
 
 ## Teacher preference scoring
 
-The built-in `--demo` supplies Teacher A with preferred days Monday and Wednesday, a recurring 09:00–11:00 time range, and a request for Thursday off. The CSV course demo supplies no preferences and scores zero. Preference input from a file is planned for a later step.
+The built-in `--demo` supplies Teacher A with preferred days Monday and Wednesday, a recurring 09:00–11:00 time range, and a request for Thursday off. The CSV course demo supplies no preferences and scores zero. Department mode accepts preference and availability data from files.
 
 `Problem::preferences` is either empty or contains one record per teacher. Empty day and time lists mean unrestricted preferences. A time range uses half-hour units relative to 09:00 and excludes its end. A session may cross adjacent preferred ranges. Overlapping ranges count each occupied unit once. A requested day off is charged per session.
 
@@ -153,4 +154,27 @@ Malformed input raises `std::invalid_argument` at the scheduling service boundar
 
 CSV export verifies the complete timetable before opening the output file, preserving existing exports if validation fails. Valid exports still replace the destination, and this is not an atomic-write guarantee for disk failures. The course parser rejects numeric overflow and stream errors.
 
-See [M5 learning notes](learnings/09-advanced-validation.md). The current model uses numeric resource IDs; unique external identifiers and full departmental resource import are planned for M6.
+See [M5 learning notes](learnings/09-advanced-validation.md). M6 maps external identifiers to the existing numeric resource indices.
+
+### Department data (M6)
+
+From the repository root:
+
+```powershell
+.\build\timetablex.exe --department data/department
+```
+
+The included **synthetic** department example has four teachers (one per designation), three rooms, three batches, six course requirements and twelve generated sessions. It is not an official IIT-DU dataset. Copy the whole dataset directory to create your own; edit the four CSV tables without changing any C++ source. The directory path may contain spaces (quote it in PowerShell). Optionally specify the improvement attempt budget after the directory, e.g. `--department data/department 0` for baseline only.
+
+| File | Contents |
+| --- | --- |
+| teachers.csv | Teacher ID, name, designation, preferred weekdays and times, requested days off, hard blocked time ranges. |
+| rooms.csv | Room ID, name, type and capacity. |
+| groups.csv | Batch ID, name and student count. |
+| courses.csv | Course name, fixed teacher and batch IDs, credits and approved session patterns. |
+
+IDs are case-sensitive and independent of inventory row order; duplicate IDs or display names within an inventory are rejected. Repeated course labels are permitted across different batches but not within the same batch. Headers are exact; fields are unquoted, comma separated and lists use semicolons. UTF-8 BOM and Windows CRLF are accepted. See the [dataset guide and viva notes](learnings/10-department-data-management.md) for complete examples.
+
+Department mode reuses the existing credit generator, problem validator and optimization service. It prints a full timetable and separate views for every batch, teacher and room, then writes `department_timetable.csv` in the working folder (ignored by Git). Malformed input and exhausted infeasible search return a nonzero exit status without opening the export. A later successful run replaces that file. The original demo commands and `timetable.csv` remain available.
+
+The synthetic example reduces total penalty from 65 to 16, with rank costs (34,14,13,4) to (8,0,8,0). The optimization reaches its lower bound in 64 additional candidate checks; all 12 sessions pass independent hard validation. The improvement budget does not bound initial feasibility search. No real department-scale performance or actual data completeness is claimed.

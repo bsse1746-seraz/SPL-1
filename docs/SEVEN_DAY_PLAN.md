@@ -2,7 +2,7 @@
 
 This is a proposed sequence beginning 15 December 2026. Daily progress depends on available study time and the final presentation requirements. Completion should be reported against demonstrated features. A percentage alone cannot establish readiness.
 
-The starting point is the modular implementation on main at `4aea8b2`. It passed 74 baseline checks during restart verification. M4.1 adds scoring and was pushed as `a37553a` with documentation at `a9a2c3b`. M4.2 passed 120 checks on Windows and was pushed at `a705bc8` with documentation at `5785783`. M4.3 passed 135 checks on Windows and was pushed at `2997fc1` with documentation at `5b290f8`. M5 passes 183 development checks; Windows verification and commit are pending.
+The starting point is the modular implementation on main at `4aea8b2`. It passed 74 baseline checks during restart verification. M4.1 adds scoring and was pushed as `a37553a` with documentation at `a9a2c3b`. M4.2 passed 120 checks on Windows and was pushed at `a705bc8` with documentation at `5785783`. M4.3 passed 135 checks on Windows and was pushed at `2997fc1` with documentation at `5b290f8`. M5 passed 183 checks on Windows and was pushed at `857bfad` with documentation at `a881c18`. The M6 candidate passes 228 development checks and imports a synthetic twelve-session departmental dataset; Windows verification and commit are pending.
 
 | Day | Deliverable | Acceptance evidence |
 | --- | --- | --- |
