@@ -1,0 +1,21 @@
+teacher_id,name,designation,preferred_days,preferred_times,requested_days_off,unavailable
+P01-M,Faculty P01-M,Professor,Monday;Wednesday,09:00-12:00,Thursday,Sunday@09:00-09:30
+P01-E,Faculty P01-E,Associate Professor,Tuesday;Thursday,10:00-13:00,,Wednesday@10:30-11:00
+D01-A,Faculty D01-A,Assistant Professor,Sunday;Tuesday,09:00-11:00;14:00-17:00,,Thursday@14:00-15:00
+D01-S,Faculty D01-S,Lecturer,Monday;Thursday,09:00-13:00;14:00-17:00,,Tuesday@12:30-13:00
+D01-P,Faculty D01-P,Professor,Monday;Wednesday,09:00-12:00,Thursday,Sunday@09:00-09:30
+D01-D,Faculty D01-D,Associate Professor,Tuesday;Thursday,10:00-13:00,,Wednesday@10:30-11:00
+D02-A,Faculty D02-A,Assistant Professor,Sunday;Tuesday,09:00-11:00;14:00-17:00,,Thursday@14:00-15:00
+D02-S,Faculty D02-S,Lecturer,Monday;Thursday,09:00-13:00;14:00-17:00,,Tuesday@12:30-13:00
+D02-P,Faculty D02-P,Professor,Monday;Wednesday,09:00-12:00,Thursday,Sunday@09:00-09:30
+D02-D,Faculty D02-D,Associate Professor,Tuesday;Thursday,10:00-13:00,,Wednesday@10:30-11:00
+P02-M,Faculty P02-M,Professor,Monday;Wednesday,09:00-12:00,Thursday,Sunday@09:00-09:30
+P02-E,Faculty P02-E,Associate Professor,Tuesday;Thursday,10:00-13:00,,Wednesday@10:30-11:00
+D03-A,Faculty D03-A,Assistant Professor,Sunday;Tuesday,09:00-11:00;14:00-17:00,,Thursday@14:00-15:00
+D03-S,Faculty D03-S,Lecturer,Monday;Thursday,09:00-13:00;14:00-17:00,,Tuesday@12:30-13:00
+D03-P,Faculty D03-P,Professor,Monday;Wednesday,09:00-12:00,Thursday,Sunday@09:00-09:30
+D03-D,Faculty D03-D,Associate Professor,Tuesday;Thursday,10:00-13:00,,Wednesday@10:30-11:00
+D04-A,Faculty D04-A,Assistant Professor,Sunday;Tuesday,09:00-11:00;14:00-17:00,,Thursday@14:00-15:00
+D04-S,Faculty D04-S,Lecturer,Monday;Thursday,09:00-13:00;14:00-17:00,,Tuesday@12:30-13:00
+D04-P,Faculty D04-P,Professor,Monday;Wednesday,09:00-12:00,Thursday,Sunday@09:00-09:30
+D04-D,Faculty D04-D,Associate Professor,Tuesday;Thursday,10:00-13:00,,Wednesday@10:30-11:00

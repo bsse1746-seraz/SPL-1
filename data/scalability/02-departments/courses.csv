@@ -1,0 +1,13 @@
+course,teacher_id,batch_id,theory_half_credits,lab_half_credits,theory_pattern_minutes,lab_pattern_minutes
+Mathematics,P01-M,D01,6,0,60;60;60,
+English,P01-E,D01,6,0,60;60;60,
+Algorithms,D01-A,D01,6,0,60;60;60,
+Statistics,D01-S,D01,6,0,60;60;60,
+Programming,D01-P,D01,4,2,60;60,120
+Databases,D01-D,D01,4,2,60;60,120
+Mathematics,P01-M,D02,6,0,60;60;60,
+English,P01-E,D02,6,0,60;60;60,
+Algorithms,D02-A,D02,6,0,60;60;60,
+Statistics,D02-S,D02,6,0,60;60;60,
+Programming,D02-P,D02,4,2,60;60,120
+Databases,D02-D,D02,4,2,60;60,120

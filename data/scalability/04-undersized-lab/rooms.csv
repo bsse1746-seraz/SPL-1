@@ -1,0 +1,6 @@
+room_id,name,type,capacity
+C01,Classroom 01,classroom,70
+L01,Computer Lab 01,computer_lab,40
+C02,Classroom 02,classroom,70
+L02,Computer Lab 02,computer_lab,40
+C-SMALL,Small Classroom,classroom,40
