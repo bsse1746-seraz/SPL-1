@@ -30,3 +30,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [09 — Advanced validation and testing](09-advanced-validation.md) explains malformed vs infeasible inputs, course-session integrity, safe export and regression testing.
 
 [10 — Department data management](10-department-data-management.md) explains the four CSV formats, ID mapping, loading pipeline, timetable views, tests and viva questions.
+
+[11 — MRV and forward checking](11-mrv-forward-checking.md) explains dynamic domains, reversible pruning, benchmarks and viva questions.

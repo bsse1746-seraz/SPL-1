@@ -18,11 +18,11 @@ The modular implementation builds on M1–M3. At the start of the refactor, both
 | Courses and credits | Fixed teacher and batch IDs, integer half-credits, and approved session lengths from built-in data or the course CSV. |
 | Availability | Checks every occupied half-hour. The built-in demo blocks Teacher A on Sunday 09:00–09:30. The CSV demo starts with unrestricted availability. |
 | Conflicts and rooms | Checks overlapping teachers, batches, and rooms. A room must have enough seats. Labs require a computer lab. |
-| Scheduling | Handwritten recursive backtracking returns a first valid timetable. Optional branch-and-bound search improves the designation hierarchy score. |
+| Scheduling | Handwritten recursive backtracking, with optional MRV and forward checking for feasibility. Branch-and-bound improves the designation hierarchy score. |
 | Validation and output | A separate validator checks problem integrity and completed assignments, including exact required session matching. The CLI shows the full timetable and both batch views and writes `timetable.csv`. |
 | Teacher preferences | Preferred days and recurring time ranges, requested days off, configurable weights, and a penalty breakdown by type and academic designation for the first valid schedule. |
 | Department inputs | Four CSV tables with named IDs, teacher preferences and blocked times; full, batch, teacher and room views. |
-| Tests | 228 self-checks cover M1–M6, including departmental input, credit integrity, preference optimization and safe export. |
+| Tests | 246 self-checks (GCC and Windows verified) cover M1–M7, including departmental input, credit integrity, preference optimization and safe export. |
 
 The demonstration policy uses 60 minutes per theory credit and 120 minutes per lab credit. The sample inventory has three teachers, two batches, and two rooms. Example data and contact-hour conversions are project fixtures.
 
@@ -79,7 +79,7 @@ CMake creates the `timetablex_core` library and `timetablex` executable. If MinG
 .\build\timetablex.exe --test
 ```
 
-The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `228 tests passed.`
+The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `246 tests passed.`
 
 ### Course CSV
 
@@ -110,7 +110,7 @@ The [refactor notes](docs/REFACTOR_NOTES.md) list the complete tree. The proposa
 
 The current search is intended for small demonstration datasets. The baseline mode chooses the first feasible solution in input order; optimization mode also considers alternative placements. Classes can cluster early in the week, and repeated sessions can occur on the same day. The legacy course-only mode uses demo resources. Department mode loads its own resource inventories, availability and preferences.
 
-M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. Search heuristics and performance evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
+M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. M6.1 validates synthetic datasets up to 480 students. M7 adds optional MRV and forward checking with reproducible feasibility benchmarks. Make-up scheduling, GUI integration and broader evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
 
 ## Teacher preference scoring
 
@@ -178,3 +178,22 @@ IDs are case-sensitive and independent of inventory row order; duplicate IDs or 
 Department mode reuses the existing credit generator, problem validator and optimization service. It prints a full timetable and separate views for every batch, teacher and room, then writes `department_timetable.csv` in the working folder (ignored by Git). Malformed input and exhausted infeasible search return a nonzero exit status without opening the export. A later successful run replaces that file. The original demo commands and `timetable.csv` remain available.
 
 The synthetic example reduces total penalty from 65 to 16, with rank costs (34,14,13,4) to (8,0,8,0). The optimization reaches its lower bound in 64 additional candidate checks; all 12 sessions pass independent hard validation. The improvement budget does not bound initial feasibility search. No real department-scale performance or actual data completeness is claimed.
+
+
+### MRV and forward checking (M7)
+
+Compare the original input-order backtracking against heuristic feasibility search:
+
+```powershell
+.\build\timetablex.exe --benchmark data/department
+.\build\timetablex.exe --optimize-mrv
+.\build\timetablex.exe --department-mrv data/department
+```
+
+The benchmark uses identical inputs and independent validation for both modes, averages five service runs per mode, and does not optimize or export schedules. MRV selects the unassigned session with the fewest remaining legal slot/room pairs. Forward checking temporarily removes values incompatible with each new assignment; a trail restores those values on backtracking. Fixed teachers, academic windows, availability and room constraints are unchanged. Ties in domain size use the original session index.
+
+The new modes use the heuristic for first-feasible search, then pass that incumbent to the existing designation-aware branch-and-bound optimizer. The original commands remain unchanged. On the included constrained synthetic fixture, input-order search tries 396 placements and backtracks 390 times, whereas MRV tries six placements with zero backtracks. MRV has preprocessing and bookkeeping overhead on easier cases; neither speedup nor optimality is implied by MRV itself. The initial feasibility search remains unbounded and worst-case exponential.
+
+See [M7 learning notes](learnings/11-mrv-forward-checking.md) for exact definitions, benchmark results, testing and limitations.
+
+Windows verification on 20 December 2026: all 246 self-tests and all 10 MRV scalability runs passed. The constrained fixture reduced backtracks from 390 to zero and mean runtime from 2.040 ms to 0.105 ms (five runs). MRV was slower on the easy demo and the synthetic multi-department inputs; both strategies remain available. See [M6.1 baseline](docs/M6_1_SCALABILITY.md) and [M7 comparison](learnings/11-mrv-forward-checking.md). Implementation commit: `854857f`.
