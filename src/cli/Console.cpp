@@ -3,6 +3,7 @@
 #include "SelfTests.hpp"
 
 #include "timetablex/app/SchedulingService.hpp"
+#include "timetablex/app/MakeupService.hpp"
 #include "timetablex/core/SchedulingRules.hpp"
 #include "timetablex/data/DemoData.hpp"
 #include "timetablex/io/TimetableCsv.hpp"
@@ -11,6 +12,8 @@
 #include <cstddef>
 #include <chrono>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <string>
@@ -292,6 +295,84 @@ void benchmark(const string &directory)
         benchmarkCase("department dataset", loadDepartmentDirectory(directory).problem);
 }
 
+// Input must be an existing published export, not a freshly generated schedule.
+bool runMakeup(const string &directory, const string &publishedPath, const string &outputPath)
+{
+    const Problem p = loadDepartmentDirectory(directory).problem;
+    std::ifstream input(publishedPath);
+    if (!input)
+        throw std::invalid_argument("Cannot open published timetable.");
+    const auto published = loadTimetableCSV(p, input);
+    input.close();
+    // Never overwrite a prior file, including the published timetable.
+    if (std::filesystem::symlink_status(outputPath).type() != std::filesystem::file_type::not_found)
+        throw std::invalid_argument("Choose a new, unused output filename.");
+
+    auto describe = [&](size_t index, Placement placement)
+    {
+        const Session &s = p.sessions[index];
+        const int start = placement.slot % UNITS_PER_DAY;
+        cout << DAY_NAMES[placement.slot / UNITS_PER_DAY] << " "
+             << clockTime(start) << "-" << clockTime(start + s.durationUnits)
+             << " | " << s.course << " | " << p.teacherNames[s.teacher]
+             << " | " << p.groups[s.batch].name << " | " << p.rooms[placement.room].name;
+    };
+    cout << "Published timetable (one teaching week):\n";
+    for (size_t i = 0; i < published.size(); ++i)
+    {
+        cout << i + 1 << ". ";
+        describe(i, published[i]);
+        cout << '\n';
+    }
+    cout << "Select cancelled session number (0 to cancel): ";
+    string choice;
+    if (!getline(cin, choice) || choice == "0")
+        return true;
+    const auto selected = parseAttemptLimit(choice);
+    if (selected < 1 || static_cast<unsigned long long>(selected) > published.size())
+        throw std::invalid_argument("Unknown session number.");
+    const size_t index = static_cast<size_t>(selected - 1);
+    const MakeupService service;
+    const auto options = service.suggest(p, published, index);
+    if (options.empty())
+    {
+        cout << "No feasible later make-up this week; published timetable unchanged.\n";
+        return false;
+    }
+    cout << "Candidates (lower session preference penalty first):\n";
+    for (size_t i = 0; i < options.size(); ++i)
+    {
+        cout << i + 1 << ". ";
+        describe(index, options[i].replacement);
+        cout << " | penalty " << options[i].penalty.total() << '\n';
+    }
+    cout << "Choose replacement number (0 to cancel): ";
+    if (!getline(cin, choice) || choice == "0")
+        return true;
+    const auto replacement = parseAttemptLimit(choice);
+    if (replacement < 1 || static_cast<unsigned long long>(replacement) > options.size())
+        throw std::invalid_argument("Unknown replacement number.");
+    cout << "Cancelled: ";
+    describe(index, published[index]);
+    cout << "\nReplacement: ";
+    describe(index, options[static_cast<size_t>(replacement - 1)].replacement);
+    cout << "\nConfirm teacher and students are available; type YES to export: ";
+    if (!getline(cin, choice) || choice != "YES")
+    {
+        cout << "Cancelled; published timetable unchanged.\n";
+        return true;
+    }
+    const auto revised = service.confirm(p, published, index,
+        options[static_cast<size_t>(replacement - 1)].replacement);
+    if (std::filesystem::symlink_status(outputPath).type() != std::filesystem::file_type::not_found)
+        throw std::invalid_argument("Output already exists.");
+    if (!exportCSV(p, revised, outputPath))
+        throw std::runtime_error("Could not save revised timetable.");
+    cout << "Saved revised timetable: " << outputPath
+         << "\nHard-constraint violations: 0. Published timetable unchanged.\n";
+    return true;
+}
+
 } // namespace
 
 int runConsole(int argc, char *argv[])
@@ -316,6 +397,8 @@ int runConsole(int argc, char *argv[])
                 return runDepartment(argv[2], argc == 4 ? parseAttemptLimit(argv[3])
                                                         : DEFAULT_IMPROVEMENT_ATTEMPTS,
                     arg == "--department-mrv" ? SearchMode::MRVForwardChecking : SearchMode::InputOrder) ? 0 : 1;
+            else if (arg == "--makeup" && argc == 5)
+                return runMakeup(argv[2], argv[3], argv[4]) ? 0 : 1;
             else if (arg == "--benchmark" && (argc == 2 || argc == 3))
                 benchmark(argc == 3 ? argv[2] : "");
             else if (arg == "--impossible")
@@ -326,7 +409,7 @@ int runConsole(int argc, char *argv[])
                 demo(false, argv[2]);
             else
             {
-                cerr << "Use --demo, --optimize [attempt-limit], --impossible, --test, or --demo-file <courses.csv>, --department <directory> [attempt-limit], --optimize-mrv [attempt-limit], --department-mrv <directory> [attempt-limit], or --benchmark [directory].\n";
+                cerr << "Use --demo, --optimize [attempt-limit], --impossible, --test, or --demo-file <courses.csv>, --department <directory> [attempt-limit], --optimize-mrv [attempt-limit], --department-mrv <directory> [attempt-limit], --benchmark [directory], or --makeup <dataset> <published.csv> <new.csv>.\n";
                 return 1;
             }
             return 0;

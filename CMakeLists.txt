@@ -7,6 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(timetablex_core STATIC
     src/app/SchedulingService.cpp
+    src/app/MakeupService.cpp
     src/core/Scheduler.cpp
     src/core/SchedulingRules.cpp
     src/core/SessionGenerator.cpp
@@ -26,6 +27,7 @@ add_executable(timetablex
     tests/ValidationTests.cpp
     tests/DepartmentTests.cpp
     tests/SearchTests.cpp
+    tests/MakeupTests.cpp
 )
 target_include_directories(timetablex PRIVATE tests)
 target_link_libraries(timetablex PRIVATE timetablex_core)

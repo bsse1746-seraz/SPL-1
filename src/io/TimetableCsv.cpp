@@ -95,6 +95,101 @@ vector<CourseRequirement> loadCoursesCSV(istream &input)
     return courses;
 }
 
+// Exported rows have eight quoted fields. Decode doubled quotes without
+// guessing or accepting a malformed field boundary.
+static vector<string> readExportRow(string line)
+{
+    if (!line.empty() && line.back() == '\r')
+        line.pop_back();
+    vector<string> fields;
+    size_t i = 0;
+    while (i < line.size())
+    {
+        if (line[i++] != '"')
+            throw invalid_argument("Expected quoted timetable field");
+        string value;
+        bool closed = false;
+        while (i < line.size())
+        {
+            char c = line[i++];
+            if (c != '"')
+                value += c;
+            else if (i < line.size() && line[i] == '"')
+            {
+                value += '"';
+                ++i;
+            }
+            else
+            {
+                closed = true;
+                break;
+            }
+        }
+        if (!closed)
+            throw invalid_argument("Unclosed timetable field");
+        fields.push_back(value);
+        if (i == line.size())
+            break;
+        if (line[i++] != ',' || i == line.size())
+            throw invalid_argument("Malformed timetable field separator");
+    }
+    if (fields.size() != 8)
+        throw invalid_argument("Expected eight timetable fields");
+    return fields;
+}
+
+vector<Placement> loadTimetableCSV(const Problem &p, istream &input)
+{
+    validateProblem(p);
+    string line;
+    if (!getline(input, line) ||
+        csv_detail::cleanHeader(line) != "Day,Start,End,Course,Type,Teacher,Batch,Room")
+        throw invalid_argument("Incorrect timetable CSV header");
+    vector<Placement> placements(p.sessions.size());
+    size_t lineNumber = 1;
+    while (getline(input, line))
+    {
+        ++lineNumber;
+        try
+        {
+            auto f = readExportRow(line);
+            int day = -1, start = -1, room = -1;
+            for (int d = 0; d < DAYS_PER_WEEK; ++d)
+                if (f[0] == DAY_NAMES[d]) day = d;
+            for (int u = 0; u < UNITS_PER_DAY; ++u)
+                if (f[1] == clockTime(u)) start = u;
+            for (size_t r = 0; r < p.rooms.size(); ++r)
+                if (f[7] == p.rooms[r].name) room = static_cast<int>(r);
+            if (day < 0 || start < 0 || room < 0)
+                throw invalid_argument("Unknown day, time or room");
+            bool matched = false;
+            for (size_t i = 0; i < p.sessions.size(); ++i)
+            {
+                const Session &s = p.sessions[i];
+                if (placements[i].slot >= 0 || f[3] != s.course ||
+                    f[4] != (s.isLab ? "Lab" : "Theory") ||
+                    f[5] != p.teacherNames[s.teacher] ||
+                    f[6] != p.groups[s.batch].name ||
+                    !fitsAcademicWindow(start, s.durationUnits, s.isLab) ||
+                    f[2] != clockTime(start + s.durationUnits))
+                    continue;
+                placements[i] = {day * UNITS_PER_DAY + start, room};
+                matched = true;
+                break;
+            }
+            if (!matched)
+                throw invalid_argument("No matching unassigned required session");
+        }
+        catch (const invalid_argument &e)
+        {
+            throw invalid_argument("Timetable line " + to_string(lineNumber) + ": " + e.what());
+        }
+    }
+    if (input.bad() || (input.fail() && !input.eof()) || !validate(p, placements))
+        throw invalid_argument("Timetable is incomplete, conflicting or unreadable");
+    return placements;
+}
+
 bool exportCSV(const Problem &p, const vector<Placement> &a, const string &path)
 {
     // Reject invalid assignments before opening/truncating the destination.

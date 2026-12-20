@@ -7,6 +7,7 @@ $compiler = Get-Command g++ -CommandType Application -ErrorAction Stop | Select-
 $sources = @(
     'src/main.cpp'
     'src/app/SchedulingService.cpp'
+    'src/app/MakeupService.cpp'
     'src/cli/Console.cpp'
     'src/core/Scheduler.cpp'
     'src/core/SchedulingRules.cpp'
@@ -21,6 +22,7 @@ $sources = @(
     'tests/ValidationTests.cpp'
     'tests/DepartmentTests.cpp'
     'tests/SearchTests.cpp'
+    'tests/MakeupTests.cpp'
 )
 
 Push-Location $projectRoot
