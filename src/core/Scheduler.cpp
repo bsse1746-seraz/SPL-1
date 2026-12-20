@@ -6,9 +6,22 @@
 #include <stdexcept>
 
 #include <cstddef>
+#include <utility>
 
 namespace timetablex
 {
+
+// Shared pairwise hard conflict predicate used by both search modes.
+bool Scheduler::compatible(int first, Placement a, int second, Placement b) const
+{
+    if (a.slot / UNITS_PER_DAY != b.slot / UNITS_PER_DAY)
+        return true;
+    const Session &x = problem_.sessions[first];
+    const Session &y = problem_.sessions[second];
+    return !intervalsOverlap(a.slot % UNITS_PER_DAY, x.durationUnits,
+                             b.slot % UNITS_PER_DAY, y.durationUnits) ||
+           (x.teacher != y.teacher && x.batch != y.batch && a.room != b.room);
+}
 
 bool Scheduler::canPlace(int i, int slot, int room) const
 {
@@ -44,13 +57,7 @@ bool Scheduler::canPlace(int i, int slot, int room) const
         if (placements_[j].slot < 0 || placements_[j].slot / UNITS_PER_DAY != day)
             continue;
 
-        const Session &other = problem_.sessions[j];
-        int otherStart = placements_[j].slot % UNITS_PER_DAY;
-        if (intervalsOverlap(start, s.durationUnits,
-                             otherStart, other.durationUnits) &&
-            (s.teacher == other.teacher ||
-             s.batch == other.batch ||
-             room == placements_[j].room))
+        if (!compatible(i, {slot, room}, j, placements_[j]))
             return false;
     }
     return true;
@@ -69,6 +76,7 @@ bool Scheduler::search(int i)
             if (!canPlace(i, slot, room))
                 continue;
 
+            ++statistics_.placementsTried;
             placements_[i] = {slot, room}; // Choose a placement.
             if (search(i + 1))
                 return true;
@@ -79,10 +87,129 @@ bool Scheduler::search(int i)
     return false;
 }
 
-bool Scheduler::generate()
+// Static legal domains, dynamic active values, and a trail of removals.
+// A value is deactivated only while it conflicts with an assigned session.
+struct Scheduler::DomainSearch
+{
+    std::vector<std::vector<Placement>> domains;
+    std::vector<std::vector<bool>> active;
+    std::vector<std::size_t> remaining;
+    std::vector<std::pair<int, std::size_t>> trail;
+};
+
+bool Scheduler::searchMRV(DomainSearch &state, std::size_t assigned)
+{
+    if (assigned == problem_.sessions.size())
+        return true;
+
+    // Minimum Remaining Values, with original session index as a stable tie-break.
+    int chosen = -1;
+    for (int i = 0; i < static_cast<int>(problem_.sessions.size()); ++i)
+    {
+        if (placements_[i].slot >= 0)
+            continue;
+        if (state.remaining[i] == 0)
+        {
+            ++statistics_.emptyDomains;
+            return false;
+        }
+        if (chosen < 0 || state.remaining[i] < state.remaining[chosen])
+            chosen = i;
+    }
+
+    for (std::size_t value = 0; value < state.domains[chosen].size(); ++value)
+    {
+        if (!state.active[chosen][value])
+            continue;
+
+        ++statistics_.placementsTried;
+        const Placement choice = state.domains[chosen][value];
+        placements_[chosen] = choice;
+        const std::size_t checkpoint = state.trail.size();
+        bool possible = true;
+
+        // Forward checking removes values incompatible with this new assignment.
+        // Earlier compatibility removals remain inactive until their own undo.
+        for (int other = 0; other < static_cast<int>(problem_.sessions.size()); ++other)
+        {
+            if (placements_[other].slot >= 0)
+                continue;
+            for (std::size_t j = 0; j < state.domains[other].size(); ++j)
+            {
+                if (!state.active[other][j])
+                    continue;
+                ++attempts_;
+                ++statistics_.forwardChecks;
+                if (!compatible(chosen, choice, other, state.domains[other][j]))
+                {
+                    state.active[other][j] = false;
+                    --state.remaining[other];
+                    state.trail.emplace_back(other, j);
+                    ++statistics_.prunedValues;
+                }
+            }
+            if (state.remaining[other] == 0)
+            {
+                ++statistics_.emptyDomains;
+                possible = false;
+                break;
+            }
+        }
+        if (possible && searchMRV(state, assigned + 1))
+            return true;
+
+        // Restore only values removed by this branch, not earlier assignments.
+        while (state.trail.size() > checkpoint)
+        {
+            const auto removed = state.trail.back();
+            state.trail.pop_back();
+            state.active[removed.first][removed.second] = true;
+            ++state.remaining[removed.first];
+        }
+        placements_[chosen] = Placement{};
+        ++backtracks_;
+    }
+    return false;
+}
+
+bool Scheduler::generateMRV()
+{
+    DomainSearch state;
+    const std::size_t n = problem_.sessions.size();
+    state.domains.resize(n);
+    state.active.resize(n);
+    state.remaining.resize(n);
+
+    // No sessions are assigned yet. canPlace therefore checks only unary rules.
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        for (int slot = 0; slot < SLOTS_PER_WEEK; ++slot)
+            for (int room = 0; room < static_cast<int>(problem_.rooms.size()); ++room)
+            {
+                ++attempts_;
+                ++statistics_.initialDomainChecks;
+                if (canPlace(static_cast<int>(i), slot, room))
+                    state.domains[i].push_back({slot, room});
+            }
+        state.remaining[i] = state.domains[i].size();
+        state.active[i].assign(state.remaining[i], true);
+        if (state.remaining[i] == 0)
+        {
+            ++statistics_.emptyDomains;
+            return false;
+        }
+    }
+    return searchMRV(state, 0);
+}
+
+bool Scheduler::generate(SearchMode mode)
 {
     placements_.assign(problem_.sessions.size(), Placement{});
     attempts_ = backtracks_ = 0;
+    statistics_ = SearchStatistics{};
+    statistics_.mode = mode;
+    if (mode != SearchMode::InputOrder && mode != SearchMode::MRVForwardChecking)
+        throw std::invalid_argument("Unknown search mode");
     try
     {
         validateProblem(problem_);
@@ -91,7 +218,7 @@ bool Scheduler::generate()
     {
         return false; // Legacy boolean API: malformed input cannot yield a timetable.
     }
-    return search(0);
+    return mode == SearchMode::MRVForwardChecking ? generateMRV() : search(0);
 }
 
 // Candidate scores are independent of room and conflicts. The minimum for each
@@ -160,13 +287,13 @@ void Scheduler::improve(int i, const PreferencePenalty &partial, ImprovementSear
     }
 }
 
-OptimizationReport Scheduler::generateOptimized(long long maxImprovementAttempts)
+OptimizationReport Scheduler::generateOptimized(long long maxImprovementAttempts, SearchMode mode)
 {
     if (maxImprovementAttempts < 0)
         throw std::invalid_argument("Improvement attempt limit must be nonnegative");
     validateProblem(problem_);
     validateTeacherPreferences(problem_);
-    if (!generate())
+    if (!generate(mode))
     {
         OptimizationReport report;
         report.status = OptimizationStatus::Infeasible;

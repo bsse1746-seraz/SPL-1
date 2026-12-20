@@ -9,6 +9,7 @@
 #include "timetablex/io/DepartmentCsv.hpp"
 
 #include <cstddef>
+#include <chrono>
 #include <exception>
 #include <iomanip>
 #include <iostream>
@@ -134,11 +135,11 @@ void show(const Problem &p, const vector<Placement> &a, View view = View::All,
 }
 
 bool runSchedule(const Problem &p, bool optimize, long long improvementLimit,
-                 bool department = false)
+                 bool department = false, SearchMode mode = SearchMode::InputOrder)
 {
     const SchedulingService service;
-    const ScheduleResult result = optimize ? service.optimize(p, improvementLimit)
-                                           : service.generate(p);
+    const ScheduleResult result = optimize ? service.optimize(p, improvementLimit, mode)
+                                           : service.generate(p, mode);
     if (!result.found)
     {
         cout << "No valid timetable exists for these rules (search exhausted).\n";
@@ -167,6 +168,14 @@ bool runSchedule(const Problem &p, bool optimize, long long improvementLimit,
     }
     cout << "\nCandidate attempts: " << result.attempts
          << "; backtracks: " << result.backtracks << '\n';
+    cout << "Feasibility mode: "
+         << (mode == SearchMode::InputOrder ? "input-order" : "MRV + forward checking") << '\n';
+    if (mode == SearchMode::MRVForwardChecking)
+        cout << "Initial domain checks: " << result.search.initialDomainChecks
+             << "; forward checks: " << result.search.forwardChecks
+             << "; placements tried: " << result.search.placementsTried
+             << "; pruned values: " << result.search.prunedValues
+             << "; empty domains: " << result.search.emptyDomains << '\n';
     cout << "Soft preference penalty: " << result.preferencePenalty.total()
          << " (day " << result.preferencePenalty.nonpreferredDays
          << ", time " << result.preferencePenalty.nonpreferredTime
@@ -213,7 +222,8 @@ bool runSchedule(const Problem &p, bool optimize, long long improvementLimit,
 }
 
 void demo(bool impossible, const string &csvPath = "", bool optimize = false,
-          long long improvementLimit = DEFAULT_IMPROVEMENT_ATTEMPTS)
+          long long improvementLimit = DEFAULT_IMPROVEMENT_ATTEMPTS,
+          SearchMode mode = SearchMode::InputOrder)
 {
     Problem p = csvPath.empty() ? makeDemoProblem() : loadDemoProblem(csvPath);
     showInput(p, !csvPath.empty());
@@ -222,7 +232,7 @@ void demo(bool impossible, const string &csvPath = "", bool optimize = false,
         p.available[0].assign(SLOTS_PER_WEEK, false);
         cout << "\nIMPOSSIBLE CASE: Teacher A is unavailable all week.\n";
     }
-    (void)runSchedule(p, optimize, improvementLimit);
+    (void)runSchedule(p, optimize, improvementLimit, false, mode);
 }
 
 long long parseAttemptLimit(const string &token)
@@ -232,11 +242,54 @@ long long parseAttemptLimit(const string &token)
     return std::stoll(token);
 }
 
-bool runDepartment(const string &directory, long long limit)
+bool runDepartment(const string &directory, long long limit, SearchMode mode = SearchMode::InputOrder)
 {
     const DepartmentDataset dataset = loadDepartmentDirectory(directory);
     showInput(dataset.problem, false, true);
-    return runSchedule(dataset.problem, true, limit, true);
+    return runSchedule(dataset.problem, true, limit, true, mode);
+}
+
+void benchmarkCase(const string &label, const Problem &p)
+{
+    const SchedulingService service;
+    cout << "\nBENCHMARK: " << label << " (" << p.sessions.size() << " sessions)\n";
+    for (SearchMode mode : {SearchMode::InputOrder, SearchMode::MRVForwardChecking})
+    {
+        constexpr int repetitions = 5;
+        ScheduleResult result;
+        double milliseconds = 0.0;
+        for (int i = 0; i < repetitions; ++i)
+        {
+            const auto start = std::chrono::steady_clock::now();
+            result = service.generate(p, mode);
+            const auto end = std::chrono::steady_clock::now();
+            milliseconds += std::chrono::duration<double, std::milli>(end - start).count();
+        }
+        cout << (mode == SearchMode::InputOrder ? "Input-order" : "MRV + forward checking")
+             << ": " << (result.found ? "valid" : "infeasible")
+             << "; checks=" << result.attempts
+             << "; placements=" << result.search.placementsTried
+             << "; backtracks=" << result.backtracks
+             << "; initial=" << result.search.initialDomainChecks
+             << "; forward=" << result.search.forwardChecks
+             << "; pruned=" << result.search.prunedValues
+             << "; empty domains=" << result.search.emptyDomains;
+        if (result.found)
+            cout << "; first penalty=" << result.preferencePenalty.total();
+        cout << "; mean ms (" << repetitions << " runs)="
+             << std::fixed << std::setprecision(3) << milliseconds / repetitions << '\n';
+    }
+}
+
+void benchmark(const string &directory)
+{
+    cout << "Feasibility only; each successful result independently validated.\n"
+         << "Checks = candidate checks (input-order) or initial checks + forward checks (MRV).\n"
+         << "Different checks have different cost; timing includes service validation and scoring.\n";
+    benchmarkCase("built-in demo", makeDemoProblem());
+    benchmarkCase("constrained-order synthetic fixture", makeSearchStressProblem());
+    if (!directory.empty())
+        benchmarkCase("department dataset", loadDepartmentDirectory(directory).problem);
 }
 
 } // namespace
@@ -251,16 +304,20 @@ int runConsole(int argc, char *argv[])
             string arg = argv[1];
             if (arg == "--demo")
                 demo(false);
-            else if (arg == "--optimize" && (argc == 2 || argc == 3))
+            else if ((arg == "--optimize" || arg == "--optimize-mrv") && (argc == 2 || argc == 3))
             {
                 long long limit = DEFAULT_IMPROVEMENT_ATTEMPTS;
                 if (argc == 3)
                     limit = parseAttemptLimit(argv[2]);
-                demo(false, "", true, limit);
+                demo(false, "", true, limit, arg == "--optimize-mrv"
+                    ? SearchMode::MRVForwardChecking : SearchMode::InputOrder);
             }
-            else if (arg == "--department" && (argc == 3 || argc == 4))
+            else if ((arg == "--department" || arg == "--department-mrv") && (argc == 3 || argc == 4))
                 return runDepartment(argv[2], argc == 4 ? parseAttemptLimit(argv[3])
-                                                        : DEFAULT_IMPROVEMENT_ATTEMPTS) ? 0 : 1;
+                                                        : DEFAULT_IMPROVEMENT_ATTEMPTS,
+                    arg == "--department-mrv" ? SearchMode::MRVForwardChecking : SearchMode::InputOrder) ? 0 : 1;
+            else if (arg == "--benchmark" && (argc == 2 || argc == 3))
+                benchmark(argc == 3 ? argv[2] : "");
             else if (arg == "--impossible")
                 demo(true);
             else if (arg == "--test")
@@ -269,7 +326,7 @@ int runConsole(int argc, char *argv[])
                 demo(false, argv[2]);
             else
             {
-                cerr << "Use --demo, --optimize [attempt-limit], --impossible, --test, or --demo-file <courses.csv>, or --department <directory> [attempt-limit].\n";
+                cerr << "Use --demo, --optimize [attempt-limit], --impossible, --test, or --demo-file <courses.csv>, --department <directory> [attempt-limit], --optimize-mrv [attempt-limit], --department-mrv <directory> [attempt-limit], or --benchmark [directory].\n";
                 return 1;
             }
             return 0;

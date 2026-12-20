@@ -7,6 +7,7 @@ namespace timetablex
 
 Problem makeDemoResources();
 Problem makeDemoProblem();
+Problem makeSearchStressProblem();
 Problem loadDemoProblem(const std::string &path);
 
 } // namespace timetablex

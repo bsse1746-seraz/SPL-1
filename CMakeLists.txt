@@ -25,6 +25,7 @@ add_executable(timetablex
     tests/PreferenceTests.cpp
     tests/ValidationTests.cpp
     tests/DepartmentTests.cpp
+    tests/SearchTests.cpp
 )
 target_include_directories(timetablex PRIVATE tests)
 target_link_libraries(timetablex PRIVATE timetablex_core)

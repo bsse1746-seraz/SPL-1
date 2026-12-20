@@ -2,6 +2,7 @@
 #include "PreferenceTests.hpp"
 #include "ValidationTests.hpp"
 #include "DepartmentTests.hpp"
+#include "SearchTests.hpp"
 
 #include "timetablex/core/Scheduler.hpp"
 #include "timetablex/core/SchedulingRules.hpp"
@@ -416,6 +417,7 @@ void runSelfTests()
     count += runPreferenceTests();
     count += runValidationTests();
     count += runDepartmentTests();
+    count += runSearchTests();
     cout << count << " tests passed.\n";
 }
 

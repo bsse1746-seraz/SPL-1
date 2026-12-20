@@ -50,6 +50,33 @@ Problem makeDemoProblem()
     return p;
 }
 
+// Synthetic constrained-order fixture: three flexible sessions precede three
+// restricted sessions. Every session shares one batch and one room.
+Problem makeSearchStressProblem()
+{
+    Problem p;
+    p.rooms = {{"Stress classroom", 40, RoomType::Classroom}};
+    p.groups = {{"Stress batch", 30}};
+    const std::vector<int> starts = {0, 2, 4, 6, UNITS_PER_DAY, UNITS_PER_DAY + 2};
+    for (int i = 0; i < 6; ++i)
+    {
+        p.teacherNames.push_back("Stress teacher " + std::to_string(i + 1));
+        p.sessions.push_back({"Stress course " + std::to_string(i + 1), i, 0, 2, false});
+        p.available.emplace_back(SLOTS_PER_WEEK, false);
+        if (i < 3)
+        {
+            for (int start : starts)
+                p.available[i][start] = p.available[i][start + 1] = true;
+        }
+        else
+        {
+            const int start = starts[i - 3];
+            p.available[i][start] = p.available[i][start + 1] = true;
+        }
+    }
+    return p;
+}
+
 // External courses use the SAME fixed-teacher CSP solver as built-in courses.
 // Teacher availability is all true for now; an availability input file is a later milestone.
 Problem loadDemoProblem(const std::string &path)

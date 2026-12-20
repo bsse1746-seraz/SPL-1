@@ -20,6 +20,7 @@ $sources = @(
     'tests/PreferenceTests.cpp'
     'tests/ValidationTests.cpp'
     'tests/DepartmentTests.cpp'
+    'tests/SearchTests.cpp'
 )
 
 Push-Location $projectRoot
