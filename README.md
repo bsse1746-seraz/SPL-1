@@ -22,7 +22,7 @@ The modular implementation builds on M1–M3. At the start of the refactor, both
 | Validation and output | A separate validator checks problem integrity and completed assignments, including exact required session matching. The CLI shows the full timetable and both batch views and writes `timetable.csv`. |
 | Teacher preferences | Preferred days and recurring time ranges, requested days off, configurable weights, and a penalty breakdown by type and academic designation for the first valid schedule. |
 | Department inputs | Four CSV tables with named IDs, teacher preferences and blocked times; full, batch, teacher and room views. |
-| Tests | 246 self-checks (GCC and Windows verified) cover M1–M7, including departmental input, credit integrity, preference optimization and safe export. |
+| Tests | 275 self-checks cover M1–M8 (GCC and Windows verified), including departmental input, credit integrity, preference optimization and safe export. |
 
 The demonstration policy uses 60 minutes per theory credit and 120 minutes per lab credit. The sample inventory has three teachers, two batches, and two rooms. Example data and contact-hour conversions are project fixtures.
 
@@ -79,7 +79,7 @@ CMake creates the `timetablex_core` library and `timetablex` executable. If MinG
 .\build\timetablex.exe --test
 ```
 
-The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `246 tests passed.`
+The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `275 tests passed.`
 
 ### Course CSV
 
@@ -110,7 +110,7 @@ The [refactor notes](docs/REFACTOR_NOTES.md) list the complete tree. The proposa
 
 The current search is intended for small demonstration datasets. The baseline mode chooses the first feasible solution in input order; optimization mode also considers alternative placements. Classes can cluster early in the week, and repeated sessions can occur on the same day. The legacy course-only mode uses demo resources. Department mode loads its own resource inventories, availability and preferences.
 
-M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. M6.1 validates synthetic datasets up to 480 students. M7 adds optional MRV and forward checking with reproducible feasibility benchmarks. Make-up scheduling, GUI integration and broader evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
+M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. M6.1 validates synthetic datasets up to 480 students. M7 adds optional MRV and forward checking with reproducible feasibility benchmarks. M8 adds one-week make-up scheduling from a published CSV. GUI integration and broader evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
 
 ## Teacher preference scoring
 
@@ -197,3 +197,18 @@ The new modes use the heuristic for first-feasible search, then pass that incumb
 See [M7 learning notes](learnings/11-mrv-forward-checking.md) for exact definitions, benchmark results, testing and limitations.
 
 Windows verification on 20 December 2026: all 246 self-tests and all 10 MRV scalability runs passed. The constrained fixture reduced backtracks from 390 to zero and mean runtime from 2.040 ms to 0.105 ms (five runs). MRV was slower on the easy demo and the synthetic multi-department inputs; both strategies remain available. See [M6.1 baseline](docs/M6_1_SCALABILITY.md) and [M7 comparison](learnings/11-mrv-forward-checking.md). Implementation commit: `854857f`.
+
+### Make-up scheduling (M8)
+
+Generate the departmental timetable, or use an existing export for the same dataset:
+
+```powershell
+.\build\timetablex.exe --department data/department
+.\build\timetablex.exe --makeup data/department department_timetable.csv revised_week.csv
+```
+
+Select the cancelled occurrence, choose one suggested replacement and explicitly enter YES after checking teacher and students' actual availability. The service keeps the fixed instructor, group, duration and every other placement unchanged. The replacement must start after the original occurrence ends within the same teaching week. Room, calendar, capacity, teacher availability and clash rules are independently rechecked. Options are ranked by session preference penalty, with chronological/room order breaking ties. The original export is not modified; choose a new unused output path. For later changes that week, use the revised CSV as input and another new filename.
+
+This is a one-week revision, not a date-aware cancellation system. The input dataset must still match and validate the published timetable; new one-off teacher unavailability, room closures, individual student availability, cross-week recovery and audit records are not modeled. The coordinator confirms real-world availability manually. See [M8 learning notes](learnings/12-makeup-scheduling.md).
+
+Windows verification on 21 December 2026: 275/275 self-tests passed; the interactive make-up demo offered 32 eligible replacements for Programming and accepted option 31 (Thursday 12:00–13:00, Lab-101) after explicit confirmation. The CLI reported zero hard violations and exported the revised week. Implementation commit: `5f70f81`.

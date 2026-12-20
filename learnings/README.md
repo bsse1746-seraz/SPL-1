@@ -32,3 +32,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [10 — Department data management](10-department-data-management.md) explains the four CSV formats, ID mapping, loading pipeline, timetable views, tests and viva questions.
 
 [11 — MRV and forward checking](11-mrv-forward-checking.md) explains dynamic domains, reversible pruning, benchmarks and viva questions.
+
+[12 — Make-up scheduling](12-makeup-scheduling.md) explains published timetable import, single-occurrence replacement, confirmation and limitations.
