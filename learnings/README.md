@@ -34,3 +34,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [11 — MRV and forward checking](11-mrv-forward-checking.md) explains dynamic domains, reversible pruning, benchmarks and viva questions.
 
 [12 — Make-up scheduling](12-makeup-scheduling.md) explains published timetable import, single-occurrence replacement, confirmation and limitations.
+
+[13 - Qt GUI foundation](13-qt-gui-foundation.md) explains the desktop architecture, Qt Widgets, event-driven navigation and build integration.

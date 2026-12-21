@@ -110,7 +110,7 @@ The [refactor notes](docs/REFACTOR_NOTES.md) list the complete tree. The proposa
 
 The current search is intended for small demonstration datasets. The baseline mode chooses the first feasible solution in input order; optimization mode also considers alternative placements. Classes can cluster early in the week, and repeated sessions can occur on the same day. The legacy course-only mode uses demo resources. Department mode loads its own resource inventories, availability and preferences.
 
-M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. M6.1 validates synthetic datasets up to 480 students. M7 adds optional MRV and forward checking with reproducible feasibility benchmarks. M8 adds one-week make-up scheduling from a published CSV. GUI integration and broader evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
+M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. M6.1 validates synthetic datasets up to 480 students. M7 adds optional MRV and forward checking with reproducible feasibility benchmarks. M8 adds one-week make-up scheduling from a published CSV. M9.1 and M9.2 establish the Qt 6 desktop application foundation. Functional GUI integration and broader evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
 
 ## Teacher preference scoring
 
@@ -212,3 +212,35 @@ Select the cancelled occurrence, choose one suggested replacement and explicitly
 This is a one-week revision, not a date-aware cancellation system. The input dataset must still match and validate the published timetable; new one-off teacher unavailability, room closures, individual student availability, cross-week recovery and audit records are not modeled. The coordinator confirms real-world availability manually. See [M8 learning notes](learnings/12-makeup-scheduling.md).
 
 Windows verification on 21 December 2026: 275/275 self-tests passed; the interactive make-up demo offered 32 eligible replacements for Programming and accepted option 31 (Thursday 12:00–13:00, Lab-101) after explicit confirmation. The CLI reported zero hard violations and exported the revised week. Implementation commit: `5f70f81`.
+
+### Qt desktop foundation (M9.1-M9.2)
+
+TimeTableX now includes an optional Qt 6 Widgets desktop application.
+The GUI and CLI link to the same C++17 timetablex_core static library.
+
+The verified Windows environment uses MSYS2 MinGW64, GCC 16.2.0,
+Qt 6.12.1, CMake 4.5.2 and Ninja 1.13.2.
+
+From the repository root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-gui.ps1
+.\build\gui\timetablex_gui.exe
+```
+
+The GUI build script currently assumes MSYS2 is installed at C:\msys64.
+The TIMETABLEX_BUILD_GUI CMake option defaults to OFF, so the
+existing console application does not require Qt.
+
+The desktop foundation provides a dashboard and nine navigation pages:
+Dashboard, Teachers, Courses, Batches, Rooms, Generate, Timetable,
+Make-up and Export.
+
+Windows verification on 21 December 2026:
+275/275 regression tests and 11/11 manual GUI checks passed.
+Implementation commit: 6798420.
+
+The current GUI is a navigation foundation. Data import, timetable
+generation, make-up operations and PDF export are not yet connected.
+
+See [M9.2 learning notes](learnings/13-qt-gui-foundation.md).
