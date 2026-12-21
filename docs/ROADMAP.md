@@ -14,7 +14,8 @@
 | M8, implemented | One-week make-up scheduling from a published CSV, with explicit confirmation and separate revised export. | 275 GCC and Windows self-checks; CLI acceptance checks and Windows interactive demonstration; implementation `5f70f81`. |
 | M9.1, completed | Qt 6, CMake and Ninja environment setup. | Independent Qt smoke test and 275 Windows regression checks passed. |
 | M9.2, implemented | Desktop window, dashboard, nine navigation pages and optional Qt build target. | 11 manual GUI checks and 275 regression tests passed; implementation `6798420`. |
-| M9.3, planned | Department data import and management. | Valid CSV import, resource tables and malformed-input rejection. |
+| M9.3, implemented | Validated GUI department import, shared data state, dynamic counters and read-only resource tables. | Windows GUI acceptance passed; 275 regression tests passed; implementation `66e5dd6`. |
+| M9.3A, planned | Real-world academic calendar, quarter credits, co-teaching and overlapping batch subdivisions. | Support an actual IIT-DU routine while preserving legacy regression behavior. |
 | M9.4, planned | Scheduling service integration. | GUI-generated and independently validated timetable. |
 | M9.5, planned | Visual weekly timetable. | Batch, teacher and room views. |
 | M9.6, planned | Make-up scheduling GUI. | Validated replacement and explicit confirmation. |

@@ -110,7 +110,7 @@ The [refactor notes](docs/REFACTOR_NOTES.md) list the complete tree. The proposa
 
 The current search is intended for small demonstration datasets. The baseline mode chooses the first feasible solution in input order; optimization mode also considers alternative placements. Classes can cluster early in the week, and repeated sessions can occur on the same day. The legacy course-only mode uses demo resources. Department mode loads its own resource inventories, availability and preferences.
 
-M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. M6.1 validates synthetic datasets up to 480 students. M7 adds optional MRV and forward checking with reproducible feasibility benchmarks. M8 adds one-week make-up scheduling from a published CSV. M9.1 and M9.2 establish the Qt 6 desktop application foundation. Functional GUI integration and broader evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
+M4.1 models teacher preferences and scores the first valid timetable. M4.2 adds designation-based scoring and lexicographic score comparison. M4.3 implements hierarchy-aware timetable selection. M5 strengthens input and timetable validation. M6 introduces department data files and dynamic views. M6.1 validates synthetic datasets up to 480 students. M7 adds optional MRV and forward checking with reproducible feasibility benchmarks. M8 adds one-week make-up scheduling from a published CSV. M9.1 and M9.2 establish the Qt 6 desktop application foundation. M9.3 adds validated department import and resource tables. Real-world compatibility, GUI scheduling integration, PDF export and broader evaluation remain next steps. A future GUI can prepare a `Problem`, call `SchedulingService::generate` or `SchedulingService::optimize`, and display its result. See the [roadmap](docs/ROADMAP.md), [midterm demo and viva guide](docs/MIDTERM_DEMO.md), and [learning notes](learnings/README.md).
 
 ## Teacher preference scoring
 
@@ -244,3 +244,30 @@ The current GUI is a navigation foundation. Data import, timetable
 generation, make-up operations and PDF export are not yet connected.
 
 See [M9.2 learning notes](learnings/13-qt-gui-foundation.md).
+
+### GUI department data management (M9.3)
+
+The dashboard imports a directory containing teachers.csv, rooms.csv,
+groups.csv and courses.csv.
+
+DepartmentState reuses the existing backend CSV parser and stores one
+validated department dataset. Failed or cancelled imports preserve
+previously loaded data.
+
+The dashboard displays resource counts, required sessions and total
+students. Four read-only resource pages display the imported data.
+Columns can be resized, scrolled and inspected through tooltips.
+
+The synthetic dataset contains four teachers, six course requirements,
+three batches, three rooms, twelve sessions and 86 students.
+
+Windows verification: 275/275 regression tests passed. Valid import,
+cancelled import, invalid import, repeated import, resource tables,
+column resizing and scrolling were verified.
+
+Implementation commit: 66e5dd6.
+
+Scheduling, make-up operations and PDF export are not yet connected
+to the GUI. Real IIT-DU data requires additional model compatibility.
+
+See [M9.3 learning notes](learnings/14-gui-department-management.md).
