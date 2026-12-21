@@ -41,3 +41,17 @@ include(CTest)
 if(BUILD_TESTING)
     add_test(NAME timetablex_self_tests COMMAND timetablex --test)
 endif()
+
+option(TIMETABLEX_BUILD_GUI "Build the Qt desktop application" OFF)
+if(TIMETABLEX_BUILD_GUI)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    add_executable(timetablex_gui WIN32
+        src/gui/main.cpp
+        src/gui/MainWindow.cpp
+        src/gui/MainWindow.hpp
+    )
+    target_link_libraries(timetablex_gui PRIVATE timetablex_core Qt6::Widgets)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(timetablex_gui PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endif()
