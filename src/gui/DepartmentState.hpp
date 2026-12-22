@@ -2,6 +2,7 @@
 
 #include "timetablex/io/DepartmentCsv.hpp"
 #include "timetablex/app/SchedulingService.hpp"
+#include "timetablex/app/MakeupService.hpp"
 #include "timetablex/core/Validator.hpp"
 
 #include <filesystem>
@@ -39,6 +40,25 @@ public:
             !timetablex::validate(dataset_->problem, result.placements))
             throw std::invalid_argument("Cannot publish an invalid timetable");
         schedule_ = std::move(result);
+    }
+
+    std::vector<timetablex::MakeupOption> suggestMakeup(std::size_t index) const {
+        if (!dataset_ || !schedule_)
+            throw std::logic_error("Generate a timetable first");
+        return timetablex::MakeupService{}.suggest(dataset_->problem, schedule_->placements, index);
+    }
+
+    void confirmMakeup(std::size_t index, timetablex::Placement replacement) {
+        if (!dataset_ || !schedule_)
+            throw std::logic_error("Generate a timetable first");
+        // The prior global optimization certificate and search counters do not
+        // describe the revised timetable. Validate and score a fresh result.
+        timetablex::ScheduleResult revised;
+        revised.placements = timetablex::MakeupService{}.confirm(
+            dataset_->problem, schedule_->placements, index, replacement);
+        revised.preferencePenalty = timetablex::scoreTimetable(dataset_->problem, revised.placements);
+        revised.found = true;
+        publishSchedule(std::move(revised));
     }
 
 private:

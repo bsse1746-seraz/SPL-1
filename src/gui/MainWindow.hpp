@@ -30,6 +30,10 @@ private:
     void setGenerating(bool busy);
     void refreshSchedule();
     void refreshTimetableResources();
+    void refreshMakeup();
+    void clearMakeupOptions();
+    void suggestMakeup();
+    void confirmMakeup();
 
     DepartmentState department_;
     std::array<QLabel *, 4> counters_{};
@@ -50,5 +54,11 @@ private:
     QComboBox *timetableResource_ = nullptr;
     QStackedWidget *timetableViews_ = nullptr;
     QLabel *weeklyLegend_ = nullptr;
+    QComboBox *makeupSession_ = nullptr;
+    QPushButton *suggestMakeupButton_ = nullptr;
+    QPushButton *confirmMakeupButton_ = nullptr;
+    QLabel *makeupStatus_ = nullptr;
+    QTableWidget *makeupTable_ = nullptr;
+    std::vector<timetablex::MakeupOption> makeupOptions_;
     QThread *worker_ = nullptr;
 };

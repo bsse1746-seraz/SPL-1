@@ -26,6 +26,7 @@
 #include <QSignalBlocker>
 #include <QColor>
 #include <QBrush>
+#include <QVariant>
 
 #include "timetablex/core/SchedulingRules.hpp"
 
@@ -324,6 +325,41 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             });
             refreshTimetableResources();
             refreshSchedule();
+        } else if (i == 7) {
+            auto *intro = new QLabel("Replace one cancelled occurrence with a later feasible slot in this week. All other classes remain fixed.");
+            intro->setWordWrap(true);
+            body->addWidget(intro);
+            body->addWidget(new QLabel("Cancelled class"));
+            makeupSession_ = new QComboBox;
+            makeupSession_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+            makeupSession_->setMinimumContentsLength(16);
+            body->addWidget(makeupSession_);
+            suggestMakeupButton_ = new QPushButton("Find make-up options");
+            suggestMakeupButton_->setObjectName("importButton");
+            body->addWidget(suggestMakeupButton_);
+            makeupStatus_ = new QLabel;
+            makeupStatus_->setWordWrap(true);
+            makeupStatus_->setTextFormat(Qt::PlainText);
+            body->addWidget(makeupStatus_);
+            makeupTable_ = makeTable({"Day", "Start", "End", "Room", "Preference penalty"});
+            makeupTable_->setSelectionMode(QAbstractItemView::SingleSelection);
+            body->addWidget(makeupTable_, 1);
+            confirmMakeupButton_ = new QPushButton("Confirm selected replacement");
+            confirmMakeupButton_->setObjectName("importButton");
+            body->addWidget(confirmMakeupButton_);
+            connect(makeupSession_, &QComboBox::currentIndexChanged, this, [this](int) {
+                clearMakeupOptions();
+                makeupStatus_->setText("Find options for the selected class. No timetable changes have been made.");
+            });
+            connect(suggestMakeupButton_, &QPushButton::clicked, this, &MainWindow::suggestMakeup);
+            connect(makeupTable_, &QTableWidget::itemSelectionChanged, this, [this] {
+                const int row = makeupTable_->currentRow();
+                confirmMakeupButton_->setEnabled(row >= 0 &&
+                    static_cast<std::size_t>(row) < makeupOptions_.size() &&
+                    !makeupTable_->selectedItems().isEmpty());
+            });
+            connect(confirmMakeupButton_, &QPushButton::clicked, this, &MainWindow::confirmMakeup);
+            refreshMakeup();
         } else {
             auto *message = new QLabel("This page is reserved for a subsequent implementation milestone.");
             message->setWordWrap(true);
@@ -395,6 +431,7 @@ void MainWindow::importDepartment() {
     refreshTimetableResources();
     generationStatus_->setText("Department ready. Select a search strategy and generate.");
     refreshSchedule();
+    refreshMakeup();
     setGenerating(false);
 }
 
@@ -499,6 +536,7 @@ void MainWindow::startGeneration() {
 
     department_.clearSchedule();
     refreshSchedule();
+    refreshMakeup();
     generationStatus_->setText("Generating timetable. Please wait...");
     statusBar()->showMessage("Scheduling in progress");
     worker_ = QThread::create([problem, mode, optimize, limit, job] {
@@ -564,6 +602,7 @@ void MainWindow::startGeneration() {
             + ", " + QString::number(penalty.byDesignation[2]) + ", " + QString::number(penalty.byDesignation[3])
             + "\nOpen Timetable to inspect the assigned classes.");
         refreshSchedule();
+        refreshMakeup();
         statusBar()->showMessage("Timetable generated and validated");
     });
     setGenerating(true);
@@ -670,4 +709,113 @@ void MainWindow::refreshSchedule() {
     }
     scheduleStatus_->setText(count(shown) + " of " + count(result->placements.size()) +
         " validated sessions" + (weekly ? QString(" | ") + timetableResource_->currentText() : QString()));
+}
+
+
+void MainWindow::clearMakeupOptions() {
+    makeupOptions_.clear();
+    const QSignalBlocker blocker(makeupTable_);
+    makeupTable_->clearSelection();
+    makeupTable_->setRowCount(0);
+    confirmMakeupButton_->setEnabled(false);
+}
+
+void MainWindow::refreshMakeup() {
+    clearMakeupOptions();
+    const QSignalBlocker blocker(makeupSession_);
+    makeupSession_->clear();
+    const auto *result = department_.schedule();
+    const bool ready = result && !result->placements.empty();
+    makeupSession_->setEnabled(ready);
+    suggestMakeupButton_->setEnabled(ready);
+    if (!ready) {
+        makeupStatus_->setText("Generate a valid timetable before scheduling a make-up class.");
+        return;
+    }
+    const auto &problem = department_.dataset()->problem;
+    std::vector<std::size_t> order(result->placements.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        return result->placements[a].slot < result->placements[b].slot;
+    });
+    for (std::size_t i : order) {
+        const auto &session = problem.sessions[i];
+        const auto &placement = result->placements[i];
+        const int start = placement.slot % timetablex::UNITS_PER_DAY;
+        const QString label = dayName(placement.slot / timetablex::UNITS_PER_DAY) + " " +
+            timeAt(start) + "-" + timeAt(start + session.durationUnits) + " | " +
+            display(session.course) + " | " + display(problem.groups.at(session.batch).name) +
+            " | " + display(problem.teacherNames.at(session.teacher)) + " | " +
+            display(problem.rooms.at(placement.room).name);
+        makeupSession_->addItem(label, QVariant::fromValue(static_cast<qulonglong>(i)));
+        makeupSession_->setItemData(makeupSession_->count() - 1, label, Qt::ToolTipRole);
+    }
+    makeupStatus_->setText("Select a cancelled class to find alternatives. No timetable changes have been made.");
+}
+
+void MainWindow::suggestMakeup() {
+    clearMakeupOptions();
+    if (worker_ || !department_.schedule() || makeupSession_->currentIndex() < 0)
+        return;
+    const auto index = static_cast<std::size_t>(makeupSession_->currentData().toULongLong());
+    try {
+        makeupOptions_ = department_.suggestMakeup(index);
+        const auto &problem = department_.dataset()->problem;
+        const auto &session = problem.sessions.at(index);
+        for (const auto &option : makeupOptions_) {
+            const int start = option.replacement.slot % timetablex::UNITS_PER_DAY;
+            addRow(makeupTable_, {dayName(option.replacement.slot / timetablex::UNITS_PER_DAY),
+                timeAt(start), timeAt(start + session.durationUnits),
+                display(problem.rooms.at(option.replacement.room).name),
+                QString::number(option.penalty.total())});
+        }
+        makeupTable_->resizeColumnsToContents();
+        for (int column = 0; column < makeupTable_->columnCount(); ++column)
+            makeupTable_->setColumnWidth(column, makeupTable_->columnWidth(column) + 24);
+        makeupStatus_->setText(makeupOptions_.empty()
+            ? QString("No later feasible replacement this week. The timetable is unchanged.")
+            : count(makeupOptions_.size()) + " feasible options, best preference score first. Select a row to confirm. The timetable is unchanged.");
+    } catch (const std::exception &error) {
+        clearMakeupOptions();
+        makeupStatus_->setText("Cannot find options: " + QString::fromUtf8(error.what()));
+    }
+}
+
+void MainWindow::confirmMakeup() {
+    const int row = makeupTable_->currentRow();
+    if (worker_ || !department_.schedule() || makeupSession_->currentIndex() < 0 ||
+        row < 0 || static_cast<std::size_t>(row) >= makeupOptions_.size() ||
+        makeupTable_->selectedItems().isEmpty())
+        return;
+    const auto index = static_cast<std::size_t>(makeupSession_->currentData().toULongLong());
+    const auto replacement = makeupOptions_.at(static_cast<std::size_t>(row)).replacement;
+    const auto &problem = department_.dataset()->problem;
+    const int start = replacement.slot % timetablex::UNITS_PER_DAY;
+    const QString description = dayName(replacement.slot / timetablex::UNITS_PER_DAY) + " " +
+        timeAt(start) + "-" + timeAt(start + problem.sessions.at(index).durationUnits) + " | " +
+        display(problem.rooms.at(replacement.room).name);
+    QMessageBox dialog(QMessageBox::Question, "Confirm make-up class",
+        "Replace: " + makeupSession_->currentText() + "\n\nWith: " + description +
+        "\n\nOnly this occurrence will move. Other classes stay fixed.",
+        QMessageBox::Yes | QMessageBox::No, this);
+    dialog.setTextFormat(Qt::PlainText);
+    dialog.setDefaultButton(QMessageBox::No);
+    if (dialog.exec() != QMessageBox::Yes) {
+        makeupStatus_->setText("Confirmation declined. The timetable is unchanged.");
+        return;
+    }
+    try {
+        department_.confirmMakeup(index, replacement);
+        refreshSchedule();
+        refreshMakeup();
+        const auto &result = *department_.schedule();
+        makeupStatus_->setText("Make-up confirmed: " + description + ". All other classes are unchanged.");
+        generationStatus_->setText("Timetable revised by a confirmed make-up. " +
+            count(result.placements.size()) + " validated sessions; 0 hard-constraint violations.\nCurrent preference penalty: " +
+            QString::number(result.preferencePenalty.total()) + "\nPrevious global optimization certificate no longer applies.");
+        statusBar()->showMessage("Make-up confirmed and timetable validated");
+    } catch (const std::exception &error) {
+        clearMakeupOptions();
+        makeupStatus_->setText("Cannot confirm replacement: " + QString::fromUtf8(error.what()));
+    }
 }
