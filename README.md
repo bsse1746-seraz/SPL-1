@@ -297,3 +297,41 @@ the original 275 tests and 14 additional quarter-credit checks.
 Implementation commit: 87c42a8.
 
 See [M9.3A.1 learning notes](learnings/15-quarter-credit-support.md).
+
+### GUI scheduling integration (M9.4)
+
+The Qt desktop application now connects directly to the existing
+C++17 SchedulingService.
+
+Supported options:
+
+- Input-order backtracking.
+- MRV with forward checking.
+- First valid timetable generation.
+- Hierarchy-aware teacher preference optimization.
+- Configurable preference improvement attempt limit.
+
+Scheduling runs in a background worker thread.
+Successful results are independently validated before publication.
+The Timetable page displays the generated sessions chronologically.
+
+Verified Windows results on 23 December 2026:
+
+- Regression tests: 289/289 passed.
+- Scheduled sessions: 12/12.
+- Hard constraint violations: 0.
+- Feasibility attempts: 8901.
+- Backtracks: 0.
+- Improvement attempts: 64.
+- Optimal preference penalty: 16.
+- Designation penalties: 8, 0, 8, 0.
+
+Implementation commit: 02213c8.
+
+Project scope retains the existing academic periods, 30-minute units,
+quarter-credit support and one assigned instructor per session.
+
+The current GUI uses a chronological table. Weekly visualization,
+make-up integration and PDF export remain future milestones.
+
+See [M9.4 learning notes](learnings/16-gui-scheduling-integration.md).

@@ -16,9 +16,9 @@
 | M9.2, implemented | Desktop window, dashboard, nine navigation pages and optional Qt build target. | 11 manual GUI checks and 275 regression tests passed; implementation `6798420`. |
 | M9.3, implemented | Validated GUI department import, shared data state, dynamic counters and read-only resource tables. | Windows GUI acceptance passed; 275 regression tests passed; implementation `66e5dd6`. |
 | M9.3A.1, implemented | Quarter-credit representation and backward-compatible CSV schemas. | 289 GCC and Windows tests passed; GUI verified; implementation `87c42a8`. |
-| M9.3A.2, planned | Configurable academic calendar and periods. | Preserve legacy scheduling behavior and support additional academic periods. |
-| M9.3A.3-M9.3A.6, planned | Co-teaching, overlapping batch subdivisions, actual dataset and evaluation. | Support the supplied IIT-DU routine without weakening hard constraints. |
-| M9.4, planned | Scheduling service integration. | GUI-generated and independently validated timetable. |
+| M9.3A.2, out of scope | Retain the existing academic calendar and 30-minute scheduling units. | Fixed academic periods are sufficient for the current SPL-1 scope. |
+| M9.3A.3-M9.3A.6, scope revised | Retain one assigned instructor per session and independent batches. Use an adapted real-world dataset for final evaluation. | Co-teaching and overlapping batch subdivisions are outside the current project scope. |
+| M9.4, implemented | Scheduling service integration, background execution and validated timetable preview. | 289 regression tests passed; 12 sessions scheduled with zero hard violations and optimal preference penalty 16. Implementation: 02213c8. |
 | M9.5, planned | Visual weekly timetable. | Batch, teacher and room views. |
 | M9.6, planned | Make-up scheduling GUI. | Validated replacement and explicit confirmation. |
 | M9.7, planned | PDF generation and export. | Readable exported timetable documents. |

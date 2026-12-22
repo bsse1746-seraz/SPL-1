@@ -19,3 +19,5 @@ Before each feature commit, review the exact staged paths and run the relevant c
 The release target is an end-to-end demonstration that loads department data, schedules with fixed teacher assignments, respects all implemented hard constraints, reports and improves preference costs, and exports a timetable. A GUI is required for final submission; Qt 6 Widgets has been selected. Make-up scheduling should be implemented after stable department data and optimization, if time permits, without compromising regression checks. The seven-day sequence is a target rather than a guarantee.
 
 M9.3A.1: Quarter-credit support verified with 289 tests and successful GUI acceptance. Implementation: 87c42a8.
+
+M9.4 completed: GUI scheduling integration verified with 289 passing regression tests, 12 scheduled sessions, zero hard violations and optimal preference penalty 16. Implementation: 02213c8. Calendar customization and co-teaching are outside the revised SPL-1 scope.
