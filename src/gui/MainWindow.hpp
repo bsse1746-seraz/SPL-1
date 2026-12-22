@@ -13,6 +13,7 @@ class QSpinBox;
 class QProgressBar;
 class QThread;
 class QCloseEvent;
+class QStackedWidget;
 
 class MainWindow final : public QMainWindow {
 public:
@@ -28,6 +29,7 @@ private:
     void startGeneration();
     void setGenerating(bool busy);
     void refreshSchedule();
+    void refreshTimetableResources();
 
     DepartmentState department_;
     std::array<QLabel *, 4> counters_{};
@@ -43,5 +45,10 @@ private:
     QProgressBar *progress_ = nullptr;
     QLabel *scheduleStatus_ = nullptr;
     QTableWidget *scheduleTable_ = nullptr;
+    QTableWidget *weeklyGrid_ = nullptr;
+    QComboBox *timetableScope_ = nullptr;
+    QComboBox *timetableResource_ = nullptr;
+    QStackedWidget *timetableViews_ = nullptr;
+    QLabel *weeklyLegend_ = nullptr;
     QThread *worker_ = nullptr;
 };

@@ -23,6 +23,9 @@
 #include <QThread>
 #include <QCloseEvent>
 #include <QScrollArea>
+#include <QSignalBlocker>
+#include <QColor>
+#include <QBrush>
 
 #include "timetablex/core/SchedulingRules.hpp"
 
@@ -35,6 +38,10 @@
 #include <vector>
 
 namespace {
+
+// The complete department can have simultaneous classes. Only a single
+// resource's conflict-free timetable is rendered as a one-column-per-day grid.
+enum TimetableScope { AllSessions, ByBatch, ByTeacher, ByRoom };
 
 QString display(const std::string &value) {
     return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
@@ -270,8 +277,53 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             scheduleStatus_ = new QLabel("No timetable generated. Use the Generate page.");
             scheduleStatus_->setWordWrap(true);
             body->addWidget(scheduleStatus_);
+            auto *filters = new QHBoxLayout;
+            filters->addWidget(new QLabel("View"));
+            timetableScope_ = new QComboBox;
+            timetableScope_->addItems({"All sessions (list)", "Batch (weekly)",
+                                       "Teacher (weekly)", "Room (weekly)"});
+            timetableScope_->setCurrentIndex(ByBatch);
+            filters->addWidget(timetableScope_);
+            timetableResource_ = new QComboBox;
+            filters->addWidget(timetableResource_, 1);
+            body->addLayout(filters);
+
+            weeklyLegend_ = new QLabel("Theory (blue)  |  Laboratory (green)  |  Lunch break (grey)");
+            weeklyLegend_->setWordWrap(true);
+            body->addWidget(weeklyLegend_);
+            timetableViews_ = new QStackedWidget;
             scheduleTable_ = makeTable({"Day", "Start", "End", "Course", "Type", "Teacher", "Batch", "Room"});
-            body->addWidget(scheduleTable_, 1);
+            timetableViews_->addWidget(scheduleTable_);
+
+            weeklyGrid_ = new QTableWidget(timetablex::UNITS_PER_DAY, timetablex::DAYS_PER_WEEK);
+            QStringList days, times;
+            for (int day = 0; day < timetablex::DAYS_PER_WEEK; ++day)
+                days << QString::fromLatin1(timetablex::DAY_NAMES[day]);
+            for (int unit = 0; unit < timetablex::UNITS_PER_DAY; ++unit)
+                times << (timeAt(unit) + " - " + timeAt(unit + 1));
+            weeklyGrid_->setHorizontalHeaderLabels(days);
+            weeklyGrid_->setVerticalHeaderLabels(times);
+            weeklyGrid_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+            weeklyGrid_->setSelectionMode(QAbstractItemView::NoSelection);
+            weeklyGrid_->setFocusPolicy(Qt::NoFocus);
+            weeklyGrid_->setWordWrap(true);
+            weeklyGrid_->horizontalHeader()->setMinimumSectionSize(125);
+            weeklyGrid_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+            weeklyGrid_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+            weeklyGrid_->verticalHeader()->setDefaultSectionSize(32);
+            weeklyGrid_->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+            weeklyGrid_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+            timetableViews_->addWidget(weeklyGrid_);
+            body->addWidget(timetableViews_, 1);
+            connect(timetableScope_, &QComboBox::currentIndexChanged, this, [this](int) {
+                refreshTimetableResources();
+                refreshSchedule();
+            });
+            connect(timetableResource_, &QComboBox::currentIndexChanged, this, [this](int) {
+                refreshSchedule();
+            });
+            refreshTimetableResources();
+            refreshSchedule();
         } else {
             auto *message = new QLabel("This page is reserved for a subsequent implementation milestone.");
             message->setWordWrap(true);
@@ -340,6 +392,7 @@ void MainWindow::importDepartment() {
     }
 
     refreshDepartment(directory);
+    refreshTimetableResources();
     generationStatus_->setText("Department ready. Select a search strategy and generate.");
     refreshSchedule();
     setGenerating(false);
@@ -517,37 +570,104 @@ void MainWindow::startGeneration() {
     worker_->start();
 }
 
+void MainWindow::refreshTimetableResources() {
+    const QSignalBlocker blocker(timetableResource_);
+    timetableResource_->clear();
+    const int scope = timetableScope_->currentIndex();
+    const auto *data = department_.dataset();
+    timetableResource_->setVisible(scope != AllSessions);
+    timetableResource_->setEnabled(scope != AllSessions && data != nullptr);
+    if (!data || scope == AllSessions)
+        return;
+
+    const auto &problem = data->problem;
+    if (scope == ByBatch) {
+        for (std::size_t i = 0; i < problem.groups.size(); ++i)
+            timetableResource_->addItem(display(data->batchIds.at(i)) + " - " + display(problem.groups[i].name));
+    } else if (scope == ByTeacher) {
+        for (std::size_t i = 0; i < problem.teacherNames.size(); ++i)
+            timetableResource_->addItem(display(data->teacherIds.at(i)) + " - " + display(problem.teacherNames[i]));
+    } else if (scope == ByRoom) {
+        for (std::size_t i = 0; i < problem.rooms.size(); ++i)
+            timetableResource_->addItem(display(data->roomIds.at(i)) + " - " + display(problem.rooms[i].name));
+    }
+}
+
 void MainWindow::refreshSchedule() {
     scheduleTable_->setRowCount(0);
+    weeklyGrid_->clearSpans();
+    weeklyGrid_->clearContents();
+    const int scope = timetableScope_->currentIndex();
+    const int resource = timetableResource_->currentIndex();
+    const bool weekly = scope != AllSessions;
+    timetableViews_->setCurrentIndex(weekly ? 1 : 0);
+    weeklyLegend_->setVisible(weekly);
     const auto *result = department_.schedule();
     if (!result) {
         scheduleStatus_->setText("No timetable generated. Use the Generate page.");
         return;
     }
+    if (weekly && resource < 0) {
+        scheduleStatus_->setText("Choose a resource to view its timetable.");
+        return;
+    }
     const auto &problem = department_.dataset()->problem;
+    if (weekly) {
+        for (int day = 0; day < timetablex::DAYS_PER_WEEK; ++day) {
+            const int lunch = timetablex::THEORY_END_UNIT;
+            const int duration = timetablex::LAB_START_UNIT - lunch;
+            auto *item = new QTableWidgetItem("Lunch break");
+            item->setBackground(QBrush(QColor("#e2e8f0")));
+            item->setForeground(QBrush(QColor("#475569")));
+            item->setTextAlignment(Qt::AlignCenter);
+            weeklyGrid_->setItem(lunch, day, item);
+            weeklyGrid_->setSpan(lunch, day, duration, 1);
+        }
+    }
     std::vector<std::size_t> order(result->placements.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
         return result->placements[a].slot < result->placements[b].slot;
     });
+    std::size_t shown = 0;
     for (std::size_t i : order) {
         const auto &session = problem.sessions[i];
         const auto &placement = result->placements[i];
+        if ((scope == ByBatch && session.batch != resource) ||
+            (scope == ByTeacher && session.teacher != resource) ||
+            (scope == ByRoom && placement.room != resource))
+            continue;
+        ++shown;
         const int day = placement.slot / timetablex::UNITS_PER_DAY;
         const int start = placement.slot % timetablex::UNITS_PER_DAY;
-        addRow(scheduleTable_, {
-            QString::fromLatin1(timetablex::DAY_NAMES[day]),
-            display(timetablex::clockTime(start)),
-            display(timetablex::clockTime(start + session.durationUnits)),
-            display(session.course),
-            session.isLab ? "Lab" : "Theory",
-            display(problem.teacherNames.at(session.teacher)),
-            display(problem.groups.at(session.batch).name),
-            display(problem.rooms.at(placement.room).name)
-        });
+        const QString course = display(session.course);
+        const QString type = session.isLab ? "Lab" : "Theory";
+        const QString teacher = display(problem.teacherNames.at(session.teacher));
+        const QString batch = display(problem.groups.at(session.batch).name);
+        const QString room = display(problem.rooms.at(placement.room).name);
+        const QString begin = timeAt(start);
+        const QString end = timeAt(start + session.durationUnits);
+        if (!weekly) {
+            addRow(scheduleTable_, {dayName(day), begin, end, course, type, teacher, batch, room});
+            continue;
+        }
+        const QString firstDetail = scope == ByBatch ? teacher : batch;
+        const QString secondDetail = scope == ByRoom ? teacher : room;
+        auto *item = new QTableWidgetItem(course + " (" + type + ")\n" + firstDetail + "\n" + secondDetail);
+        item->setToolTip(course + " (" + type + ")\n" + dayName(day) + " " + begin + " - " + end +
+                         "\nTeacher: " + teacher + "\nBatch: " + batch + "\nRoom: " + room);
+        item->setBackground(QBrush(QColor(session.isLab ? "#dcfce7" : "#dbeafe")));
+        item->setForeground(QBrush(QColor(session.isLab ? "#14532d" : "#1e3a8a")));
+        item->setTextAlignment(Qt::AlignCenter);
+        weeklyGrid_->setItem(start, day, item);
+        if (session.durationUnits > 1)
+            weeklyGrid_->setSpan(start, day, session.durationUnits, 1);
     }
-    scheduleTable_->resizeColumnsToContents();
-    for (int column = 0; column < scheduleTable_->columnCount(); ++column)
-        scheduleTable_->setColumnWidth(column, scheduleTable_->columnWidth(column) + 24);
-    scheduleStatus_->setText(count(result->placements.size()) + " validated sessions. Weekly grid and filters will follow in M9.5.");
+    if (!weekly) {
+        scheduleTable_->resizeColumnsToContents();
+        for (int column = 0; column < scheduleTable_->columnCount(); ++column)
+            scheduleTable_->setColumnWidth(column, scheduleTable_->columnWidth(column) + 24);
+    }
+    scheduleStatus_->setText(count(shown) + " of " + count(result->placements.size()) +
+        " validated sessions" + (weekly ? QString(" | ") + timetableResource_->currentText() : QString()));
 }
