@@ -44,3 +44,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [16 - GUI scheduling integration](16-gui-scheduling-integration.md) explains service integration, worker threads and validated timetable publication.
 
 [17 - Weekly timetable](17-weekly-timetable.md) explains duration-based visualization and resource filtering.
+
+[18 - Make-up scheduling GUI](18-makeup-gui.md) explains replacement suggestions, confirmation and schedule consistency.

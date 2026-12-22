@@ -363,3 +363,34 @@ Verification on 23 December 2026:
 Implementation commit: 4a8b148.
 
 See [M9.5 learning notes](learnings/17-weekly-timetable.md).
+
+### Make-up scheduling GUI (M9.6)
+
+The Qt application integrates the existing MakeupService.
+
+Users can select a cancelled class, search for feasible later
+replacements and explicitly confirm an alternative.
+
+Features:
+
+- Preference-ranked replacement options.
+- Teacher, batch and room conflict checking.
+- Preservation of class duration and assigned instructor.
+- Explicit confirmation before timetable modification.
+- Independent validation of the revised timetable.
+- Automatic timetable refresh after confirmation.
+- Recalculation of the preference penalty.
+
+Only the selected occurrence is changed.
+The previous global optimization certificate is removed because
+the revised timetable has not been globally reoptimized.
+
+Verification on 23 December 2026:
+
+- 289/289 regression tests passed.
+- Make-up confirmation verified in the Windows GUI.
+- Focused state checks verified preservation of other sessions.
+
+Implementation commit: 856a3a3.
+
+See [M9.6 learning notes](learnings/18-makeup-gui.md).

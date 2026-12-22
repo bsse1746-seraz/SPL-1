@@ -20,7 +20,7 @@
 | M9.3A.3-M9.3A.6, scope revised | Retain one assigned instructor per session and independent batches. Use an adapted real-world dataset for final evaluation. | Co-teaching and overlapping batch subdivisions are outside the current project scope. |
 | M9.4, implemented | Scheduling service integration, background execution and validated timetable preview. | 289 regression tests passed; 12 sessions scheduled with zero hard violations and optimal preference penalty 16. Implementation: 02213c8. |
 | M9.5, implemented | Weekly timetable visualization, resource filters and duration-based class blocks. | 289 regression tests passed; weekly GUI verified. Implementation: 4a8b148. |
-| M9.6, planned | Make-up scheduling GUI. | Validated replacement and explicit confirmation. |
+| M9.6, implemented | Make-up scheduling GUI with preference-ranked alternatives and explicit confirmation. | 289 regression tests passed; validated replacement verified on Windows. Implementation: 856a3a3. |
 | M9.7, planned | PDF generation and export. | Readable exported timetable documents. |
 | M9.8, planned | GUI integration and regression. | End-to-end acceptance and regression testing. |
 | M10, planned | Final evaluation and documentation. | Reproducible release and presentation demonstration. |
