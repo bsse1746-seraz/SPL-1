@@ -15,14 +15,14 @@ The modular implementation builds on M1–M3. At the start of the refactor, both
 | Area | Current behavior |
 | --- | --- |
 | Calendar | Sunday–Thursday in 30-minute units. Theory runs within 09:00–13:00, break is 13:00–14:00, and labs run within 14:00–17:00. |
-| Courses and credits | Fixed teacher and batch IDs, integer half-credits, and approved session lengths from built-in data or the course CSV. |
+| Courses and credits | Fixed teacher and batch IDs, integer quarter-credits with backward-compatible half-credit CSV input, and approved session lengths from built-in data or the course CSV. |
 | Availability | Checks every occupied half-hour. The built-in demo blocks Teacher A on Sunday 09:00–09:30. The CSV demo starts with unrestricted availability. |
 | Conflicts and rooms | Checks overlapping teachers, batches, and rooms. A room must have enough seats. Labs require a computer lab. |
 | Scheduling | Handwritten recursive backtracking, with optional MRV and forward checking for feasibility. Branch-and-bound improves the designation hierarchy score. |
 | Validation and output | A separate validator checks problem integrity and completed assignments, including exact required session matching. The CLI shows the full timetable and both batch views and writes `timetable.csv`. |
 | Teacher preferences | Preferred days and recurring time ranges, requested days off, configurable weights, and a penalty breakdown by type and academic designation for the first valid schedule. |
 | Department inputs | Four CSV tables with named IDs, teacher preferences and blocked times; full, batch, teacher and room views. |
-| Tests | 275 self-checks cover M1–M8 (GCC and Windows verified), including departmental input, credit integrity, preference optimization and safe export. |
+| Tests | 289 self-checks cover M1–M9.3A.1 (GCC and Windows verified), including departmental input, credit integrity, preference optimization and safe export. |
 
 The demonstration policy uses 60 minutes per theory credit and 120 minutes per lab credit. The sample inventory has three teachers, two batches, and two rooms. Example data and contact-hour conversions are project fixtures.
 
@@ -79,7 +79,7 @@ CMake creates the `timetablex_core` library and `timetablex` executable. If MinG
 .\build\timetablex.exe --test
 ```
 
-The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `275 tests passed.`
+The sample CSV produces **nine sessions**, reports **zero hard-constraint violations**, and assigns `C++ Lab` to Room-101 on Sunday 14:00–16:00. A successful run writes `timetable.csv` in the current working directory. An impossible run reports exhausted search and leaves any existing export intact. The test command ends with `289 tests passed.`
 
 ### Course CSV
 
@@ -271,3 +271,29 @@ Scheduling, make-up operations and PDF export are not yet connected
 to the GUI. Real IIT-DU data requires additional model compatibility.
 
 See [M9.3 learning notes](learnings/14-gui-department-management.md).
+
+### Quarter-credit support (M9.3A.1)
+
+Credits are represented internally using integer quarter-credit units.
+For example, 0.75 credits equals 3 units, and 3 credits equals 12 units.
+
+Legacy CSV headers containing theory_half_credits and lab_half_credits
+remain supported. Their values are converted automatically.
+
+The new CSV schema uses theory_quarter_credits and lab_quarter_credits.
+Both credit columns must use the same schema.
+
+The CLI and GUI display quarter-credit values exactly.
+
+The synthetic data/quarter-credit-demo dataset demonstrates a
+0.75-credit laboratory course with a 90-minute session under the
+existing demonstration credit policy.
+
+This is not a verified IIT-DU laboratory contact-hour policy.
+
+Verification: all 289 tests passed on GCC and Windows, including
+the original 275 tests and 14 additional quarter-credit checks.
+
+Implementation commit: 87c42a8.
+
+See [M9.3A.1 learning notes](learnings/15-quarter-credit-support.md).

@@ -38,3 +38,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [13 - Qt GUI foundation](13-qt-gui-foundation.md) explains the desktop architecture, Qt Widgets, event-driven navigation and build integration.
 
 [14 - GUI department management](14-gui-department-management.md) explains validated import, shared application state and resource tables.
+
+[15 - Quarter-credit support](15-quarter-credit-support.md) explains exact credit representation, CSV compatibility and contact-hour validation.

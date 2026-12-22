@@ -17,3 +17,5 @@ The starting point is the modular implementation on main at `4aea8b2`. It passed
 Before each feature commit, review the exact staged paths and run the relevant checks. Record meaningful implementation, test, and learning changes. Commit and push after Windows verification. Preserve unrelated files and existing stashes.
 
 The release target is an end-to-end demonstration that loads department data, schedules with fixed teacher assignments, respects all implemented hard constraints, reports and improves preference costs, and exports a timetable. A GUI is required for final submission; Qt 6 Widgets has been selected. Make-up scheduling should be implemented after stable department data and optimization, if time permits, without compromising regression checks. The seven-day sequence is a target rather than a guarantee.
+
+M9.3A.1: Quarter-credit support verified with 289 tests and successful GUI acceptance. Implementation: 87c42a8.
