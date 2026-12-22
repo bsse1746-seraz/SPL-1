@@ -13,13 +13,13 @@ using std::vector;
 namespace
 {
 
-int requiredMinutes(int halfCredits, int minutesPerCredit)
+int requiredMinutes(int quarterCredits, int minutesPerCredit)
 {
-    if (halfCredits < 0 || minutesPerCredit <= 0 ||
-        halfCredits > 100 || minutesPerCredit > 1000 ||
-        (halfCredits * minutesPerCredit) % 2 != 0)
+    if (quarterCredits < 0 || minutesPerCredit <= 0 ||
+        quarterCredits > 200 || minutesPerCredit > 1000 ||
+        (quarterCredits * minutesPerCredit) % 4 != 0)
         throw invalid_argument("Invalid credit value or credit conversion policy");
-    return halfCredits * minutesPerCredit / 2;
+    return quarterCredits * minutesPerCredit / 4;
 }
 
 void appendComponentSessions(vector<Session> &sessions,
@@ -56,11 +56,11 @@ vector<Session> generateRequiredSessions(const Problem &problem)
         if (c.course.empty() || c.teacher < 0 ||
             c.teacher >= static_cast<int>(problem.teacherNames.size()) ||
             c.batch < 0 || c.batch >= static_cast<int>(problem.groups.size()) ||
-            (c.theoryHalfCredits == 0 && c.labHalfCredits == 0))
+            (c.theoryQuarterCredits == 0 && c.labQuarterCredits == 0))
             throw invalid_argument("Invalid course, assigned teacher, or student group");
 
-        int theoryMinutes = requiredMinutes(c.theoryHalfCredits, problem.policy.theoryMinutesPerCredit);
-        int labMinutes = requiredMinutes(c.labHalfCredits, problem.policy.labMinutesPerCredit);
+        int theoryMinutes = requiredMinutes(c.theoryQuarterCredits, problem.policy.theoryMinutesPerCredit);
+        int labMinutes = requiredMinutes(c.labQuarterCredits, problem.policy.labMinutesPerCredit);
         appendComponentSessions(sessions, c, c.theoryPatternMinutes, theoryMinutes, false);
         appendComponentSessions(sessions, c, c.labPatternMinutes, labMinutes, true);
     }

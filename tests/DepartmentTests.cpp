@@ -214,6 +214,26 @@ int runDepartmentTests()
     bad = fixture; bad.courses += "Physics,T20,B18,0,2,,180\n";
     rejects(bad, "one lab credit cannot become three hours", "Department validation");
 
+    const std::string quarterHeader =
+        "course,teacher_id,batch_id,theory_quarter_credits,lab_quarter_credits,"
+        "theory_pattern_minutes,lab_pattern_minutes\n";
+    Fixture quarter = fixture;
+    quarter.courses = quarterHeader + "CN,T05,B18,0,3,,90\n";
+    const auto quarterData = quarter.load();
+    const auto quarterSchedule = service.generate(quarterData.problem);
+    check(quarterData.problem.courses[0].labQuarterCredits == 3 &&
+              quarterData.problem.sessions.size() == 1 &&
+              quarterData.problem.sessions[0].durationUnits == 3 &&
+              quarterSchedule.found && validate(quarterData.problem, quarterSchedule.placements),
+          "department quarter-credit schema generates a validated 90-minute lab");
+    bad = quarter; bad.courses = quarterHeader + "CN,T05,B18,0,3,,120\n";
+    rejects(bad, "department quarter-credit mismatch rejected", "Department validation");
+    bad = quarter; bad.courses = quarterHeader + "CN,T05,B18,0,201,,90\n";
+    rejects(bad, "department out-of-range quarter credit rejected", "Credit value out of range");
+    quarter.courses = windowsText(quarter.courses);
+    check(quarter.load().problem.courses[0].labQuarterCredits == 3,
+          "quarter-credit department CSV accepts UTF-8 BOM and CRLF");
+
     Fixture repeatedCourse = fixture;
     repeatedCourse.courses += "Math,T20,B20,2,0,60,\n";
     check(repeatedCourse.load().problem.courses.size() == 5,

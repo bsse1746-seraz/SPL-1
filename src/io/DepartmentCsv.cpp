@@ -30,11 +30,18 @@ using IdMap = std::map<string, int>;
 
 template <typename ReadRow>
 void readTable(std::istream &input, const string &file, const string &header,
-               std::size_t columns, ReadRow readRow)
+               std::size_t columns, ReadRow readRow,
+               const string &alternateHeader = {}, bool *usedAlternate = nullptr)
 {
     string line;
-    if (!std::getline(input, line) || csv_detail::cleanHeader(line) != header)
+    if (!std::getline(input, line))
         throw invalid_argument(file + ": missing or incorrect header");
+    const string actualHeader = csv_detail::cleanHeader(line);
+    const bool alternate = !alternateHeader.empty() && actualHeader == alternateHeader;
+    if (actualHeader != header && !alternate)
+        throw invalid_argument(file + ": missing or incorrect header");
+    if (usedAlternate)
+        *usedAlternate = alternate;
 
     std::size_t lineNumber = 1;
     std::size_t rows = 0;
@@ -251,9 +258,8 @@ DepartmentDataset loadDepartmentCSV(std::istream &teachers, std::istream &rooms,
     });
 
     std::map<std::pair<string, int>, bool> courseBatch;
-    readTable(courses, "courses.csv",
-              "course,teacher_id,batch_id,theory_half_credits,lab_half_credits,"
-              "theory_pattern_minutes,lab_pattern_minutes", 7,
+    bool quarterSchema = false;
+    readTable(courses, "courses.csv", csv_detail::halfCreditHeader, 7,
               [&](const vector<string> &row)
     {
         requireName(row[0]);
@@ -261,14 +267,14 @@ DepartmentDataset loadDepartmentCSV(std::istream &teachers, std::istream &rooms,
         course.course = row[0];
         course.teacher = lookup(teacherIndex, row[1], "teacher");
         course.batch = lookup(batchIndex, row[2], "batch");
-        course.theoryHalfCredits = parseNonnegativeInt(row[3], "theory_half_credits");
-        course.labHalfCredits = parseNonnegativeInt(row[4], "lab_half_credits");
+        course.theoryQuarterCredits = csv_detail::parseQuarterCredits(row[3], quarterSchema, "theory");
+        course.labQuarterCredits = csv_detail::parseQuarterCredits(row[4], quarterSchema, "lab");
         course.theoryPatternMinutes = parseMinutesPattern(row[5], "theory_pattern_minutes");
         course.labPatternMinutes = parseMinutesPattern(row[6], "lab_pattern_minutes");
         if (!courseBatch.emplace(std::make_pair(course.course, course.batch), true).second)
             throw invalid_argument("Duplicate course for the same batch: " + course.course);
         p.courses.push_back(course);
-    });
+    }, csv_detail::quarterCreditHeader, &quarterSchema);
 
     // M2 credit/session generator and M5 validation are reused, not reimplemented.
     try

@@ -183,20 +183,20 @@ void runSelfTests()
           "sample sessions generated from credit requirements");
 
     vector<CourseRequirement> threeCredit = {
-        {"Algorithms", 0, 0, 6, 0, {60, 60, 60}, {}}};
+        {"Algorithms", 0, 0, 12, 0, {60, 60, 60}, {}}};
     vector<Session> three = generateDemoSessions(threeCredit, CreditPolicy{});
     check(three.size() == 3 && three[0].durationUnits == 2 &&
               three[1].durationUnits == 2 && three[2].durationUnits == 2,
           "three theory credits create three one-hour sessions");
 
     vector<CourseRequirement> oneAndHalf = {
-        {"Linear Algebra", 1, 0, 3, 0, {90}, {}}};
+        {"Linear Algebra", 1, 0, 6, 0, {90}, {}}};
     vector<Session> ninetyCredit = generateDemoSessions(oneAndHalf, CreditPolicy{});
     check(ninetyCredit.size() == 1 && ninetyCredit[0].durationUnits == 3,
           "one-and-half theory credits create a ninety-minute session");
 
     vector<CourseRequirement> combined = {
-        {"Programming", 2, 1, 6, 2, {60, 60, 60}, {120}}};
+        {"Programming", 2, 1, 12, 4, {60, 60, 60}, {120}}};
     vector<Session> combinedSessions = generateDemoSessions(combined, CreditPolicy{});
     check(combinedSessions.size() == 4 && combinedSessions.back().isLab &&
               combinedSessions.back().durationUnits == 4 &&
@@ -216,13 +216,13 @@ void runSelfTests()
         }
         return false;
     };
-    check(rejectsRequirements({{"Bad Theory", 0, 0, 6, 0, {60, 60}, {}}}, CreditPolicy{}),
+    check(rejectsRequirements({{"Bad Theory", 0, 0, 12, 0, {60, 60}, {}}}, CreditPolicy{}),
           "mismatched theory contact hours rejected");
-    check(rejectsRequirements({{"Bad Lab", 0, 0, 0, 2, {}, {180}}}, CreditPolicy{}),
+    check(rejectsRequirements({{"Bad Lab", 0, 0, 0, 4, {}, {180}}}, CreditPolicy{}),
           "one lab credit rejects the old 180-minute pattern");
-    check(rejectsRequirements({{"Bad Duration", 0, 0, 3, 0, {45, 45}, {}}}, CreditPolicy{}),
+    check(rejectsRequirements({{"Bad Duration", 0, 0, 6, 0, {45, 45}, {}}}, CreditPolicy{}),
           "non-grid-aligned theory sessions rejected");
-    check(rejectsRequirements({{"Bad Teacher", 3, 0, 2, 0, {60}, {}}}, CreditPolicy{}),
+    check(rejectsRequirements({{"Bad Teacher", 3, 0, 4, 0, {60}, {}}}, CreditPolicy{}),
           "invalid fixed instructor reference rejected");
     check(rejectsRequirements({{"No Credits", 0, 0, 0, 0, {}, {}}}, CreditPolicy{}),
           "empty credit requirement rejected");
@@ -230,7 +230,7 @@ void runSelfTests()
     CreditPolicy longerTheory;
     longerTheory.theoryMinutesPerCredit = 90;
     vector<CourseRequirement> alternativePattern = {
-        {"Alternative Policy", 0, 0, 4, 0, {90, 90}, {}}};
+        {"Alternative Policy", 0, 0, 8, 0, {90, 90}, {}}};
     vector<Session> alternative = generateDemoSessions(alternativePattern, longerTheory);
     check(alternative.size() == 2 && alternative[0].durationUnits == 3,
           "configurable theory contact-hour policy supported");
@@ -281,6 +281,47 @@ void runSelfTests()
     istringstream windowsCsv(header + "A,1,0,2,0,60,\r\n");
     check(loadCoursesCSV(windowsCsv).size() == 1,
           "Windows CRLF course CSV accepted");
+
+    const string quarterHeader =
+        "course,teacher_id,batch_id,theory_quarter_credits,lab_quarter_credits,"
+        "theory_pattern_minutes,lab_pattern_minutes\n";
+    check(loaded[0].theoryQuarterCredits == 8 && loaded[0].labQuarterCredits == 4 &&
+              loaded[1].theoryQuarterCredits == 6,
+          "legacy half-credit CSV preserves exact credit values in quarter units");
+    istringstream quarterCsv(quarterHeader + "CN,0,0,0,3,,90\n");
+    const auto quarterCourses = loadCoursesCSV(quarterCsv);
+    const auto quarterSessions = generateDemoSessions(quarterCourses, CreditPolicy{});
+    check(quarterCourses[0].labQuarterCredits == 3 && quarterSessions.size() == 1 &&
+              quarterSessions[0].isLab && quarterSessions[0].durationUnits == 3,
+          "0.75 lab credits generate one 90-minute lab under demo policy");
+    Problem quarterProblem = makeDemoResources();
+    quarterProblem.courses = quarterCourses;
+    quarterProblem.sessions = quarterSessions;
+    Scheduler quarterSolver(quarterProblem);
+    check(quarterSolver.generate() && validate(quarterProblem, quarterSolver.placements()),
+          "quarter-credit lab schedules and independently validates");
+    quarterProblem.sessions[0].durationUnits = 4;
+    check(!validate(quarterProblem, quarterSolver.placements()),
+          "quarter-credit lab duration cannot be silently changed");
+    check(formatCredits(0) == "0.0" && formatCredits(1) == "0.25" &&
+              formatCredits(2) == "0.5" && formatCredits(3) == "0.75" &&
+              formatCredits(6) == "1.5" && formatCredits(12) == "3.0",
+          "quarter credits format exactly without floating point");
+    check(rejectsRequirements({{"Wrong pattern", 0, 0, 0, 3, {}, {120}}}, CreditPolicy{}),
+          "quarter-credit contact-hour mismatch rejected");
+    check(rejectsRequirements({{"Off grid", 0, 0, 3, 0, {45}, {}}}, CreditPolicy{}),
+          "quarter-credit precision does not bypass existing time-grid rules");
+    CreditPolicy fractionalPolicy;
+    fractionalPolicy.labMinutesPerCredit = 121;
+    check(rejectsRequirements(quarterCourses, fractionalPolicy),
+          "nonintegral contact minutes rejected rather than rounded");
+    check(rejectsCsv(quarterHeader + "CN,0,0,0,-3,,90\n") &&
+              rejectsCsv(quarterHeader + "CN,0,0,0,201,,90\n") &&
+              rejectsCsv(header + "CN,0,0,0,2147483647,,90\n"),
+          "negative and out-of-range credit values rejected before conversion");
+    check(rejectsCsv("course,teacher_id,batch_id,theory_half_credits,lab_quarter_credits,"
+                     "theory_pattern_minutes,lab_pattern_minutes\nCN,0,0,0,3,,90\n"),
+          "ambiguous mixed credit-unit CSV header rejected");
 
     const Problem resources = makeDemoResources();
 
@@ -407,7 +448,7 @@ void runSelfTests()
 
     Problem splitLab = makeDemoResources();
     splitLab.sessions = generateDemoSessions(
-        {{"Two-Credit Lab", 0, 0, 0, 4, {}, {120, 120}}}, CreditPolicy{});
+        {{"Two-Credit Lab", 0, 0, 0, 8, {}, {120, 120}}}, CreditPolicy{});
     Scheduler splitLabSolver(splitLab);
     check(splitLab.sessions.size() == 2 && splitLabSolver.generate() &&
               validate(splitLab, splitLabSolver.placements()) &&

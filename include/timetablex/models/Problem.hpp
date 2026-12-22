@@ -36,17 +36,25 @@ struct Placement
     int room = -1;
 };
 
-// We store credits as HALF-CREDIT units, avoiding floating-point comparisons.
-// Example: 3.0 credits => 6, 1.5 credits => 3, 1.0 credit => 2.
+// Credits use integer QUARTER-CREDIT units, avoiding floating-point rounding.
+// Examples: 3.0 => 12, 1.5 => 6, 0.75 => 3. Legacy CSV values are converted
+// from half-credit units at the input boundary.
 struct CourseRequirement
 {
     std::string course;
     int teacher, batch; // Teacher is ASSIGNED by the department, never selected by solver.
-    int theoryHalfCredits = 0;
-    int labHalfCredits = 0;
+    int theoryQuarterCredits = 0;
+    int labQuarterCredits = 0;
     std::vector<int> theoryPatternMinutes; // Coordinator-approved session durations.
     std::vector<int> labPatternMinutes;
 };
+
+// Shared exact credit display for validated nonnegative credit values.
+inline std::string formatCredits(int quarterCredits)
+{
+    static const char *const fractions[] = {".0", ".25", ".5", ".75"};
+    return std::to_string(quarterCredits / 4) + fractions[quarterCredits % 4];
+}
 
 // Defaults are a demonstration policy, NOT verified IIT-DU regulations.
 // The coordinator can change either conversion rule in future data input.

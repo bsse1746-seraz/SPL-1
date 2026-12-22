@@ -1,0 +1,7 @@
+course,teacher_id,batch_id,theory_quarter_credits,lab_quarter_credits,theory_pattern_minutes,lab_pattern_minutes
+Programming,T01,B17,8,3,60;60,90
+Mathematics,T02,B17,6,0,90,
+Algorithms,T01,B18,8,0,60;60,
+English,T04,B18,8,0,60;60,
+Databases,T03,B19,8,4,60;60,120
+Discrete Math,T02,B19,4,0,60,

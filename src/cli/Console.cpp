@@ -38,11 +38,6 @@ using std::vector;
 namespace
 {
 
-string creditLabel(int halfCredits)
-{
-    return to_string(halfCredits / 2) + (halfCredits % 2 ? ".5" : ".0");
-}
-
 void showInput(const Problem &p, bool externalData = false, bool department = false)
 {
     cout << "\nINPUT: " << p.sessions.size() << " sessions, "
@@ -62,8 +57,8 @@ void showInput(const Problem &p, bool externalData = false, bool department = fa
              << " min/credit; lab " << p.policy.labMinutesPerCredit << " min/credit.\n";
         cout << "Course requirements (teacher assignments are fixed):\n";
         for (const CourseRequirement &c : p.courses)
-            cout << "  " << c.course << ": theory " << creditLabel(c.theoryHalfCredits)
-                 << " + lab " << creditLabel(c.labHalfCredits)
+            cout << "  " << c.course << ": theory " << formatCredits(c.theoryQuarterCredits)
+                 << " + lab " << formatCredits(c.labQuarterCredits)
                  << " credits | " << p.teacherNames[c.teacher] << " | " << p.groups[c.batch].name << '\n';
         cout << "Generated weekly sessions:\n";
     }

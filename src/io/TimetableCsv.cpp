@@ -48,14 +48,13 @@ string csvCell(const string &value)
 
 vector<CourseRequirement> loadCoursesCSV(istream &input)
 {
-    const string expectedHeader =
-        "course,teacher_id,batch_id,theory_half_credits,lab_half_credits,"
-        "theory_pattern_minutes,lab_pattern_minutes";
     string line;
     if (!getline(input, line))
         throw invalid_argument("Course CSV is empty");
     // Accept files with Windows CRLF line endings and standard whitespace.
-    if (csv_detail::cleanHeader(line) != expectedHeader)
+    const string header = csv_detail::cleanHeader(line);
+    const bool quarterSchema = header == csv_detail::quarterCreditHeader;
+    if (!quarterSchema && header != csv_detail::halfCreditHeader)
         throw invalid_argument("Incorrect course CSV header");
 
     vector<CourseRequirement> courses;
@@ -77,8 +76,8 @@ vector<CourseRequirement> loadCoursesCSV(istream &input)
                 throw invalid_argument("Invalid course name");
             c.teacher = parseNonnegativeInt(fields[1], "teacher_id");
             c.batch = parseNonnegativeInt(fields[2], "batch_id");
-            c.theoryHalfCredits = parseNonnegativeInt(fields[3], "theory_half_credits");
-            c.labHalfCredits = parseNonnegativeInt(fields[4], "lab_half_credits");
+            c.theoryQuarterCredits = csv_detail::parseQuarterCredits(fields[3], quarterSchema, "theory");
+            c.labQuarterCredits = csv_detail::parseQuarterCredits(fields[4], quarterSchema, "lab");
             c.theoryPatternMinutes = parseMinutesPattern(fields[5], "theory_pattern_minutes");
             c.labPatternMinutes = parseMinutesPattern(fields[6], "lab_pattern_minutes");
             courses.push_back(c);

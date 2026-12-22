@@ -296,8 +296,8 @@ void MainWindow::refreshDepartment(const QString &directory) {
         addRow(resourceTables_[1], {
             display(course.course), display(problem.teacherNames.at(course.teacher)),
             display(problem.groups.at(course.batch).name),
-            QString::number(course.theoryHalfCredits / 2.0, 'f', 1),
-            QString::number(course.labHalfCredits / 2.0, 'f', 1),
+            display(timetablex::formatCredits(course.theoryQuarterCredits)),
+            display(timetablex::formatCredits(course.labQuarterCredits)),
             pattern(course.theoryPatternMinutes), pattern(course.labPatternMinutes)
         });
     }

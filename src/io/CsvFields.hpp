@@ -64,6 +64,23 @@ inline int parseNonnegativeInt(const string &text, const string &column)
     }
 }
 
+inline constexpr char halfCreditHeader[] =
+    "course,teacher_id,batch_id,theory_half_credits,lab_half_credits,"
+    "theory_pattern_minutes,lab_pattern_minutes";
+inline constexpr char quarterCreditHeader[] =
+    "course,teacher_id,batch_id,theory_quarter_credits,lab_quarter_credits,"
+    "theory_pattern_minutes,lab_pattern_minutes";
+
+inline int parseQuarterCredits(const string &value, bool quarterSchema, const string &component)
+{
+    const string column = component + (quarterSchema ? "_quarter_credits" : "_half_credits");
+    const int units = parseNonnegativeInt(value, column);
+    // Same 50-credit maximum as the original generator; check before multiplying.
+    if (units > (quarterSchema ? 200 : 100))
+        throw invalid_argument("Credit value out of range in " + column);
+    return quarterSchema ? units : units * 2;
+}
+
 inline vector<int> parseMinutesPattern(const string &value, const string &column)
 {
     if (value.empty())

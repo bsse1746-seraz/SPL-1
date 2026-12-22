@@ -32,10 +32,10 @@ Problem makeDemoProblem()
     // Same nine sessions as M1, now DERIVED from course requirements.
     // Each vector contains approved per-session lengths, in minutes.
     p.courses = {
-        {"C++", 0, 0, 4, 2, {60, 60}, {120}},
-        {"Math", 1, 0, 4, 0, {60, 60}, {}},
-        {"Algorithms", 0, 1, 4, 0, {60, 60}, {}},
-        {"English", 2, 1, 4, 0, {60, 60}, {}}
+        {"C++", 0, 0, 8, 4, {60, 60}, {120}},
+        {"Math", 1, 0, 8, 0, {60, 60}, {}},
+        {"Algorithms", 0, 1, 8, 0, {60, 60}, {}},
+        {"English", 2, 1, 8, 0, {60, 60}, {}}
     };
     p.sessions = generateRequiredSessions(p);
     p.available[0][0] = false; // Teacher A unavailable Sunday 09:00-09:30.
