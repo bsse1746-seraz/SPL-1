@@ -335,3 +335,31 @@ The current GUI uses a chronological table. Weekly visualization,
 make-up integration and PDF export remain future milestones.
 
 See [M9.4 learning notes](learnings/16-gui-scheduling-integration.md).
+
+### Visual weekly timetable (M9.5)
+
+The desktop application supports:
+
+- Sunday-to-Thursday weekly timetable.
+- Batch-wise, teacher-wise and room-wise views.
+- Complete department timetable in chronological list format.
+- 30-minute academic time units.
+- Duration-based session blocks.
+- Blue theory classes and green laboratory classes.
+- Lunch break visualization.
+- Full session details through tooltips.
+
+The visualization uses the independently validated schedule.
+It does not modify scheduling decisions or constraints.
+
+Verification on 23 December 2026:
+
+- 289/289 regression tests passed.
+- Weekly batch timetable verified on Windows.
+- Variable class durations and lunch break displayed correctly.
+- Resource filtering logic verified.
+- Compact timetable layout verified.
+
+Implementation commit: 4a8b148.
+
+See [M9.5 learning notes](learnings/17-weekly-timetable.md).

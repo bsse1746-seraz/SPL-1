@@ -42,3 +42,5 @@ The department fixes teacher-course assignments. Theory runs within 09:00–13:0
 [15 - Quarter-credit support](15-quarter-credit-support.md) explains exact credit representation, CSV compatibility and contact-hour validation.
 
 [16 - GUI scheduling integration](16-gui-scheduling-integration.md) explains service integration, worker threads and validated timetable publication.
+
+[17 - Weekly timetable](17-weekly-timetable.md) explains duration-based visualization and resource filtering.

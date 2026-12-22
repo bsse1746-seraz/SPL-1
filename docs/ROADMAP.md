@@ -19,7 +19,7 @@
 | M9.3A.2, out of scope | Retain the existing academic calendar and 30-minute scheduling units. | Fixed academic periods are sufficient for the current SPL-1 scope. |
 | M9.3A.3-M9.3A.6, scope revised | Retain one assigned instructor per session and independent batches. Use an adapted real-world dataset for final evaluation. | Co-teaching and overlapping batch subdivisions are outside the current project scope. |
 | M9.4, implemented | Scheduling service integration, background execution and validated timetable preview. | 289 regression tests passed; 12 sessions scheduled with zero hard violations and optimal preference penalty 16. Implementation: 02213c8. |
-| M9.5, planned | Visual weekly timetable. | Batch, teacher and room views. |
+| M9.5, implemented | Weekly timetable visualization, resource filters and duration-based class blocks. | 289 regression tests passed; weekly GUI verified. Implementation: 4a8b148. |
 | M9.6, planned | Make-up scheduling GUI. | Validated replacement and explicit confirmation. |
 | M9.7, planned | PDF generation and export. | Readable exported timetable documents. |
 | M9.8, planned | GUI integration and regression. | End-to-end acceptance and regression testing. |

@@ -21,3 +21,5 @@ The release target is an end-to-end demonstration that loads department data, sc
 M9.3A.1: Quarter-credit support verified with 289 tests and successful GUI acceptance. Implementation: 87c42a8.
 
 M9.4 completed: GUI scheduling integration verified with 289 passing regression tests, 12 scheduled sessions, zero hard violations and optimal preference penalty 16. Implementation: 02213c8. Calendar customization and co-teaching are outside the revised SPL-1 scope.
+
+M9.5 completed: weekly timetable and resource filtering implemented. 289 regression tests passed. Implementation: 4a8b148.
