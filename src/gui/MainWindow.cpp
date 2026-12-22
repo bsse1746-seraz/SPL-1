@@ -17,6 +17,18 @@
 #include <QHeaderView>
 #include <QDir>
 #include <QAbstractItemView>
+#include <QComboBox>
+#include <QSpinBox>
+#include <QProgressBar>
+#include <QThread>
+#include <QCloseEvent>
+#include <QScrollArea>
+
+#include "timetablex/core/SchedulingRules.hpp"
+
+#include <algorithm>
+#include <memory>
+#include <numeric>
 
 #include <exception>
 #include <filesystem>
@@ -117,6 +129,11 @@ void addRow(QTableWidget *table, const QStringList &values) {
     }
 }
 
+struct GenerationJob {
+    timetablex::ScheduleResult result;
+    QString error;
+};
+
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
@@ -158,7 +175,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     }};
 
     for (int i = 0; i < names.size(); ++i) {
-        auto *page = new QWidget;
+        auto *page = new QWidget; page->setObjectName("contentPage");
         auto *body = new QVBoxLayout(page);
         body->setContentsMargins(28, 24, 28, 24);
         auto *heading = new QLabel(names.at(i));
@@ -182,10 +199,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             }
             body->addLayout(grid);
 
-            auto *button = new QPushButton("Import department folder");
-            button->setObjectName("importButton");
-            body->addWidget(button);
-            connect(button, &QPushButton::clicked, this, &MainWindow::importDepartment);
+            importButton_ = new QPushButton("Import department folder");
+            importButton_->setObjectName("importButton");
+            body->addWidget(importButton_);
+            connect(importButton_, &QPushButton::clicked, this, &MainWindow::importDepartment);
             auto *instructions = new QLabel("Choose a folder containing teachers.csv, rooms.csv, groups.csv and courses.csv.");
             instructions->setWordWrap(true);
             body->addWidget(instructions);
@@ -205,6 +222,56 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             body->addWidget(description);
             resourceTables_[i - 1] = makeTable(headers[i - 1]);
             body->addWidget(resourceTables_[i - 1], 1);
+        } else if (i == 5) {
+            auto *intro = new QLabel("Generate a valid timetable from the loaded department.");
+            intro->setWordWrap(true);
+            body->addWidget(intro);
+
+            body->addWidget(new QLabel("Search strategy"));
+            searchMode_ = new QComboBox;
+            searchMode_->addItems({"MRV + forward checking", "Input-order backtracking"});
+            body->addWidget(searchMode_);
+
+            body->addWidget(new QLabel("Scheduling objective"));
+            generationMode_ = new QComboBox;
+            generationMode_->addItems({"Optimize teacher preferences", "First valid timetable"});
+            body->addWidget(generationMode_);
+
+            body->addWidget(new QLabel("Additional optimization attempts"));
+            attemptLimit_ = new QSpinBox;
+            attemptLimit_->setRange(0, 1000000);
+            attemptLimit_->setValue(static_cast<int>(timetablex::DEFAULT_IMPROVEMENT_ATTEMPTS));
+            body->addWidget(attemptLimit_);
+            auto *hint = new QLabel("The attempt limit applies to preference improvement, not the initial feasibility search.");
+            hint->setWordWrap(true);
+            body->addWidget(hint);
+            connect(generationMode_, &QComboBox::currentIndexChanged, this, [this](int index) {
+                attemptLimit_->setEnabled(worker_ == nullptr && index == 0);
+            });
+
+            generateButton_ = new QPushButton("Generate timetable");
+            generateButton_->setObjectName("importButton");
+            generateButton_->setEnabled(false);
+            body->addWidget(generateButton_);
+            connect(generateButton_, &QPushButton::clicked, this, &MainWindow::startGeneration);
+
+            progress_ = new QProgressBar;
+            progress_->setRange(0, 0);
+            progress_->setTextVisible(false);
+            progress_->hide();
+            body->addWidget(progress_);
+
+            generationStatus_ = new QLabel("Import a department from Dashboard first.");
+            generationStatus_->setTextFormat(Qt::PlainText);
+            generationStatus_->setWordWrap(true);
+            body->addWidget(generationStatus_);
+            body->addStretch();
+        } else if (i == 6) {
+            scheduleStatus_ = new QLabel("No timetable generated. Use the Generate page.");
+            scheduleStatus_->setWordWrap(true);
+            body->addWidget(scheduleStatus_);
+            scheduleTable_ = makeTable({"Day", "Start", "End", "Course", "Type", "Teacher", "Batch", "Room"});
+            body->addWidget(scheduleTable_, 1);
         } else {
             auto *message = new QLabel("This page is reserved for a subsequent implementation milestone.");
             message->setWordWrap(true);
@@ -212,7 +279,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             body->addStretch();
         }
 
-        pages->addWidget(page);
+        if (i == 5) {
+            auto *scroll = new QScrollArea;
+            scroll->setWidgetResizable(true);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setWidget(page);
+            pages->addWidget(scroll);
+        } else {
+            pages->addWidget(page);
+        }
     }
 
     connect(nav, &QListWidget::currentRowChanged, pages, &QStackedWidget::setCurrentIndex);
@@ -220,7 +295,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     statusBar()->showMessage("No department loaded");
 
     setStyleSheet(R"(
-        QMainWindow, QStackedWidget { background: #f1f5f9; }
+        QMainWindow, QStackedWidget, QScrollArea, #contentPage { background: #f1f5f9; }
         QLabel { color: #142238; font-size: 14px; }
         #sidebar { background: #18263b; }
         #sidebar QLabel { color: #e2e8f0; }
@@ -233,6 +308,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         #card { background: white; border: 1px solid #dbe3ed; border-radius: 8px; }
         #importButton { background: #2563eb; color: white; border: none; border-radius: 5px; padding: 10px; font-weight: bold; }
         #importButton:hover { background: #1d4ed8; }
+        #importButton:disabled { background: #94a3b8; }
+        QComboBox, QSpinBox { background: white; color: #142238; border: 1px solid #cbd5e1; border-radius: 4px; padding: 5px; }
+        QComboBox QAbstractItemView { background: white; color: #142238; selection-background-color: #2563eb; selection-color: white; }
         #importButton:focus { border: 2px solid #142238; }
         QTableWidget { background: white; alternate-background-color: #f8fafc; color: #142238; gridline-color: #dbe3ed; border: 1px solid #dbe3ed; selection-background-color: #2563eb; selection-color: white; }
         QHeaderView::section { background: #e2e8f0; color: #142238; padding: 6px; border: 1px solid #dbe3ed; font-weight: bold; }
@@ -241,6 +319,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 }
 
 void MainWindow::importDepartment() {
+    if (worker_)
+        return;
     const QString directory = QFileDialog::getExistingDirectory(
         this, "Select department folder", QDir::currentPath());
     if (directory.isEmpty())
@@ -260,6 +340,9 @@ void MainWindow::importDepartment() {
     }
 
     refreshDepartment(directory);
+    generationStatus_->setText("Department ready. Select a search strategy and generate.");
+    refreshSchedule();
+    setGenerating(false);
 }
 
 void MainWindow::refreshDepartment(const QString &directory) {
@@ -322,4 +405,149 @@ void MainWindow::refreshDepartment(const QString &directory) {
     }
 
     statusBar()->showMessage("Department loaded and validated");
+}
+
+
+MainWindow::~MainWindow() {
+    // The worker only owns a copied Problem, never GUI objects.
+    if (worker_)
+        worker_->wait();
+}
+
+void MainWindow::closeEvent(QCloseEvent *event) {
+    if (worker_) {
+        statusBar()->showMessage("Scheduling is in progress. Wait for it to finish before closing.");
+        event->ignore();
+        return;
+    }
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::setGenerating(bool busy) {
+    importButton_->setEnabled(!busy);
+    generateButton_->setEnabled(!busy && department_.dataset() != nullptr);
+    searchMode_->setEnabled(!busy);
+    generationMode_->setEnabled(!busy);
+    attemptLimit_->setEnabled(!busy && generationMode_->currentIndex() == 0);
+    progress_->setVisible(busy);
+}
+
+void MainWindow::startGeneration() {
+    if (worker_ || !department_.dataset())
+        return;
+
+    // Copy input before launching the worker; GUI import stays disabled until completion.
+    const auto problem = department_.dataset()->problem;
+    const auto mode = searchMode_->currentIndex() == 0
+        ? timetablex::SearchMode::MRVForwardChecking : timetablex::SearchMode::InputOrder;
+    const bool optimize = generationMode_->currentIndex() == 0;
+    const long long limit = attemptLimit_->value();
+    auto job = std::make_shared<GenerationJob>();
+
+    department_.clearSchedule();
+    refreshSchedule();
+    generationStatus_->setText("Generating timetable. Please wait...");
+    statusBar()->showMessage("Scheduling in progress");
+    worker_ = QThread::create([problem, mode, optimize, limit, job] {
+        try {
+            const timetablex::SchedulingService service;
+            job->result = optimize ? service.optimize(problem, limit, mode)
+                                   : service.generate(problem, mode);
+        } catch (const std::exception &error) {
+            job->error = QString::fromUtf8(error.what());
+        } catch (...) {
+            job->error = "Unknown scheduling error";
+        }
+    });
+    worker_->setParent(this);
+    connect(worker_, &QThread::finished, this, [this, job] {
+        auto *finishedWorker = worker_;
+        worker_ = nullptr;
+        finishedWorker->deleteLater();
+        setGenerating(false);
+
+        if (!job->error.isEmpty()) {
+            generationStatus_->setText("Scheduling failed: " + job->error);
+            statusBar()->showMessage("Scheduling failed");
+            return;
+        }
+        if (!job->result.found) {
+            generationStatus_->setText("No feasible timetable. The search exhausted the available assignments. "
+                "Check room capacities, laboratory rooms and teacher availability.");
+            statusBar()->showMessage("No feasible timetable");
+            return;
+        }
+
+        try {
+            department_.publishSchedule(std::move(job->result));
+        } catch (const std::exception &error) {
+            generationStatus_->setText("Cannot publish timetable: " + QString::fromUtf8(error.what()));
+            statusBar()->showMessage("Timetable validation failed");
+            return;
+        }
+
+        const auto &result = *department_.schedule();
+        const auto &penalty = result.preferencePenalty;
+        QString certification;
+        switch (result.optimization.status) {
+        case timetablex::OptimizationStatus::Optimal:
+            certification = "Preference optimum proven"; break;
+        case timetablex::OptimizationStatus::AttemptLimit:
+            certification = "Improvement limit reached; best valid timetable retained"; break;
+        default:
+            certification = "First valid timetable"; break;
+        }
+        const QString strategy = result.search.mode == timetablex::SearchMode::MRVForwardChecking
+            ? "MRV + forward checking" : "Input-order backtracking";
+        generationStatus_->setText(
+            "Success: " + count(result.placements.size()) + " sessions assigned; 0 hard-constraint violations.\n"
+            + certification + "\nSearch: " + strategy
+            + "\nFeasibility attempts: " + QString::number(result.attempts)
+            + " | Backtracks: " + QString::number(result.backtracks)
+            + "\nImprovement attempts: " + QString::number(result.optimization.attempts)
+            + "\nPreference penalty: " + QString::number(penalty.total())
+            + "\nBy designation (Professor, Associate, Assistant, Lecturer): "
+            + QString::number(penalty.byDesignation[0]) + ", " + QString::number(penalty.byDesignation[1])
+            + ", " + QString::number(penalty.byDesignation[2]) + ", " + QString::number(penalty.byDesignation[3])
+            + "\nOpen Timetable to inspect the assigned classes.");
+        refreshSchedule();
+        statusBar()->showMessage("Timetable generated and validated");
+    });
+    setGenerating(true);
+    worker_->start();
+}
+
+void MainWindow::refreshSchedule() {
+    scheduleTable_->setRowCount(0);
+    const auto *result = department_.schedule();
+    if (!result) {
+        scheduleStatus_->setText("No timetable generated. Use the Generate page.");
+        return;
+    }
+    const auto &problem = department_.dataset()->problem;
+    std::vector<std::size_t> order(result->placements.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        return result->placements[a].slot < result->placements[b].slot;
+    });
+    for (std::size_t i : order) {
+        const auto &session = problem.sessions[i];
+        const auto &placement = result->placements[i];
+        const int day = placement.slot / timetablex::UNITS_PER_DAY;
+        const int start = placement.slot % timetablex::UNITS_PER_DAY;
+        addRow(scheduleTable_, {
+            QString::fromLatin1(timetablex::DAY_NAMES[day]),
+            display(timetablex::clockTime(start)),
+            display(timetablex::clockTime(start + session.durationUnits)),
+            display(session.course),
+            session.isLab ? "Lab" : "Theory",
+            display(problem.teacherNames.at(session.teacher)),
+            display(problem.groups.at(session.batch).name),
+            display(problem.rooms.at(placement.room).name)
+        });
+    }
+    scheduleTable_->resizeColumnsToContents();
+    for (int column = 0; column < scheduleTable_->columnCount(); ++column)
+        scheduleTable_->setColumnWidth(column, scheduleTable_->columnWidth(column) + 24);
+    scheduleStatus_->setText(count(result->placements.size()) + " validated sessions. Weekly grid and filters will follow in M9.5.");
 }

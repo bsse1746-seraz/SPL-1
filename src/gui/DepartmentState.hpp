@@ -1,6 +1,8 @@
 #pragma once
 
 #include "timetablex/io/DepartmentCsv.hpp"
+#include "timetablex/app/SchedulingService.hpp"
+#include "timetablex/core/Validator.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -23,6 +25,20 @@ public:
         auto courses = open(directory, "courses.csv");
         auto candidate = timetablex::loadDepartmentCSV(teachers, rooms, groups, courses);
         dataset_ = std::move(candidate);
+        schedule_.reset(); // Only successful replacement invalidates the old timetable.
+    }
+
+    const timetablex::ScheduleResult *schedule() const noexcept {
+        return schedule_ ? &*schedule_ : nullptr;
+    }
+
+    void clearSchedule() noexcept { schedule_.reset(); }
+
+    void publishSchedule(timetablex::ScheduleResult result) {
+        if (!dataset_ || !result.found ||
+            !timetablex::validate(dataset_->problem, result.placements))
+            throw std::invalid_argument("Cannot publish an invalid timetable");
+        schedule_ = std::move(result);
     }
 
 private:
@@ -35,4 +51,5 @@ private:
     }
 
     std::optional<timetablex::DepartmentDataset> dataset_;
+    std::optional<timetablex::ScheduleResult> schedule_;
 };
